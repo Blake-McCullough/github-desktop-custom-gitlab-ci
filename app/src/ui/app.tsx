@@ -109,6 +109,7 @@ import { ReleaseNotes } from './release-notes'
 import { DeletePullRequest } from './delete-branch/delete-pull-request-dialog'
 import { CommitConflictsWarning } from './merge-conflicts'
 import { AppTheme } from './app-theme'
+import { BuiltInSkins, getSelectedSkin, onSkinsChanged } from '../lib/app-skins'
 import { ApplicationTheme } from './lib/application-theme'
 import { RepositoryStateCache } from '../lib/stores/repository-state-cache'
 import { PopupType, Popup } from '../models/popup'
@@ -294,6 +295,7 @@ export class App extends React.Component<IAppProps, IAppState> {
   private customUpdateSubscription: { dispose(): void } | null = null
   private sidebarSettingSubscription: { dispose(): void } | null = null
   private menuBarSettingSubscription: { dispose(): void } | null = null
+  private skinSubscription: (() => void) | null = null
   /** Preferences → Appearance → Show repositories sidebar. */
   private showRepositoriesSidebar = getShowRepositoriesSidebar()
 
@@ -408,6 +410,7 @@ export class App extends React.Component<IAppProps, IAppState> {
     this.customUpdateSubscription?.dispose()
     this.sidebarSettingSubscription?.dispose()
     this.menuBarSettingSubscription?.dispose()
+    this.skinSubscription?.()
 
     if (__DARWIN__) {
       window.removeEventListener('keydown', this.onMacOSWindowKeyDown)
@@ -1099,6 +1102,7 @@ export class App extends React.Component<IAppProps, IAppState> {
     this.customUpdateSubscription = customUpdateStore.onDidUpdate(() =>
       this.forceUpdate()
     )
+    this.skinSubscription = onSkinsChanged(() => this.forceUpdate())
     this.menuBarSettingSubscription = onUseSystemMenuBarChanged(() =>
       this.forceUpdate()
     )
@@ -4500,8 +4504,16 @@ export class App extends React.Component<IAppProps, IAppState> {
       }
     )
 
+    // The welcome flow always uses the default light look.
+    const skin = this.state.showWelcomeFlow
+      ? BuiltInSkins[0]
+      : getSelectedSkin()
     const currentTheme = this.state.showWelcomeFlow
       ? ApplicationTheme.Light
+      : skin.mode === 'light'
+      ? ApplicationTheme.Light
+      : skin.mode === 'dark'
+      ? ApplicationTheme.Dark
       : this.state.currentTheme
 
     const currentTabSize = this.state.selectedTabSize
@@ -4512,7 +4524,7 @@ export class App extends React.Component<IAppProps, IAppState> {
         className={className}
         style={{ tabSize: currentTabSize }}
       >
-        <AppTheme theme={currentTheme} />
+        <AppTheme theme={currentTheme} skin={skin} />
         {this.renderTitlebar()}
         {this.state.showWelcomeFlow
           ? this.renderWelcomeFlow()

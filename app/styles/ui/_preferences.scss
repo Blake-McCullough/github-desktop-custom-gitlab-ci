@@ -296,3 +296,139 @@
     width: 100px;
   }
 }
+
+.skin-picker {
+  .skin-selector {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-half);
+
+    .radio-button-component {
+      margin: 0;
+      width: 100%;
+
+      label {
+        display: flex;
+        align-items: center;
+        gap: var(--spacing);
+        width: 100%;
+
+        > span {
+          display: flex;
+          flex: 1 1 0;
+          min-width: 0;
+        }
+      }
+    }
+  }
+
+  .skin-option {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing);
+    padding: var(--spacing-half);
+    border: var(--base-border);
+    border-radius: var(--border-radius);
+    flex: 1;
+    min-width: 0;
+  }
+
+  input[type='radio']:checked + span .skin-option {
+    border-color: var(--box-selected-active-background-color);
+  }
+
+  .skin-preview {
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 auto;
+    width: 72px;
+    height: 46px;
+    border: var(--base-border);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .skin-preview-toolbar {
+    height: 10px;
+  }
+
+  .skin-preview-body {
+    display: flex;
+    flex: 1;
+  }
+
+  .skin-preview-sidebar {
+    width: 20px;
+  }
+
+  .skin-preview-content {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 4px;
+    flex: 1;
+  }
+
+  .skin-preview-line {
+    height: 3px;
+    border-radius: 2px;
+    opacity: 0.6;
+
+    &.short {
+      width: 60%;
+    }
+  }
+
+  .skin-preview-accent {
+    margin-top: auto;
+    width: 22px;
+    height: 7px;
+    border-radius: 2px;
+  }
+
+  .skin-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .skin-name {
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .skin-mode {
+    margin-left: var(--spacing-half);
+    padding: 0 var(--spacing-half);
+    border-radius: 8px;
+    background: var(--box-alt-background-color);
+    color: var(--text-secondary-color);
+    font-size: var(--font-size-xs);
+    font-weight: normal;
+  }
+
+  .skin-description {
+    color: var(--text-secondary-color);
+    font-size: var(--font-size-sm);
+  }
+
+  .skin-remove {
+    font-size: var(--font-size-sm);
+    align-self: flex-start;
+  }
+
+  .skin-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing);
+    margin-top: var(--spacing);
+  }
+
+  .skin-message {
+    margin: var(--spacing-half) 0 0;
+    color: var(--text-secondary-color);
+
+    &.error {
+      color: var(--error-color);
+    }
+  }
+}

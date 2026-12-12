@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { getSelectedSkinId, setSelectedSkinId } from '../../lib/app-skins'
 import {
   getShowRepositoriesSidebar,
   setShowRepositoriesSidebar,
@@ -214,6 +215,8 @@ interface IPreferencesState {
   readonly repositoryIndicatorsEnabled: boolean
 
   readonly initiallySelectedTheme: ApplicationTheme
+  readonly selectedSkinId: string
+  readonly initialSkinId: string
   readonly initiallySelectedTabSize: number
   readonly showRepositoriesSidebar: boolean
   readonly useSystemMenuBar: boolean
@@ -308,6 +311,8 @@ export class Preferences extends React.Component<
       selectedShell: this.props.selectedShell,
       repositoryIndicatorsEnabled: this.props.repositoryIndicatorsEnabled,
       initiallySelectedTheme: this.props.selectedTheme,
+      selectedSkinId: getSelectedSkinId(),
+      initialSkinId: getSelectedSkinId(),
       initiallySelectedTabSize: this.props.selectedTabSize,
       alwaysShowWorktreeList: this.props.alwaysShowWorktreeList,
       showRepositoriesSidebar: getShowRepositoriesSidebar(),
@@ -472,6 +477,9 @@ export class Preferences extends React.Component<
   }
 
   private onCancel = () => {
+    if (this.state.initialSkinId !== this.state.selectedSkinId) {
+      setSelectedSkinId(this.state.initialSkinId)
+    }
     if (this.state.initiallySelectedTheme !== this.props.selectedTheme) {
       this.onSelectedThemeChanged(this.state.initiallySelectedTheme)
     }
@@ -774,6 +782,8 @@ export class Preferences extends React.Component<
           <Appearance
             selectedTheme={this.props.selectedTheme}
             onSelectedThemeChanged={this.onSelectedThemeChanged}
+            selectedSkinId={this.state.selectedSkinId}
+            onSelectedSkinChanged={this.onSelectedSkinChanged}
             selectedTabSize={this.props.selectedTabSize}
             onSelectedTabSizeChanged={this.onSelectedTabSizeChanged}
             alwaysShowWorktreeList={this.state.alwaysShowWorktreeList}
@@ -1098,6 +1108,12 @@ export class Preferences extends React.Component<
 
   private onCopilotAppPathChanged = (copilotAppPath: string) => {
     this.setState({ copilotAppPath, copilotAppPathError: undefined })
+  }
+
+  /** Styles apply straight away so you can see them; Cancel undoes it. */
+  private onSelectedSkinChanged = (id: string) => {
+    setSelectedSkinId(id)
+    this.setState({ selectedSkinId: id })
   }
 
   private onSelectedThemeChanged = (theme: ApplicationTheme) => {

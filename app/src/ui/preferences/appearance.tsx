@@ -22,10 +22,14 @@ import {
   numberFormatToKey,
 } from '../../models/formatting-preferences'
 import { formatNumber } from '../../lib/format-number'
+import { SkinPicker } from './skin-picker'
+import { getSkin } from '../../lib/app-skins'
 
 interface IAppearanceProps {
   readonly selectedTheme: ApplicationTheme
   readonly onSelectedThemeChanged: (theme: ApplicationTheme) => void
+  readonly selectedSkinId: string
+  readonly onSelectedSkinChanged: (id: string) => void
   readonly selectedTabSize: number
   readonly onSelectedTabSizeChanged: (tabSize: number) => void
   readonly alwaysShowWorktreeList: boolean
@@ -209,6 +213,25 @@ export class Appearance extends React.Component<
     )
   }
 
+  private renderSkins() {
+    const skin = getSkin(this.props.selectedSkinId)
+    return (
+      <div className="appearance-section">
+        <h2 id="skin-heading">Theme style</h2>
+        {skin !== undefined && skin.mode !== null && (
+          <p className="settings-description">
+            {skin.name} always uses {skin.mode} mode, so the Theme setting above
+            is ignored while it's selected.
+          </p>
+        )}
+        <SkinPicker
+          selectedSkinId={this.props.selectedSkinId}
+          onSelectedSkinChanged={this.props.onSelectedSkinChanged}
+        />
+      </div>
+    )
+  }
+
   private renderFormatting() {
     if (!enableFormattingPreferences()) {
       return null
@@ -365,6 +388,7 @@ export class Appearance extends React.Component<
     return (
       <DialogContent>
         {this.renderSelectedTheme()}
+        {this.renderSkins()}
         {this.renderFormatting()}
         {this.renderMiscellaneous()}
       </DialogContent>

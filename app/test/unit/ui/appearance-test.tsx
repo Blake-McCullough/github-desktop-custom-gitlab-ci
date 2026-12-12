@@ -15,6 +15,8 @@ function renderAppearance(alwaysShowWorktreeList = false) {
   const sidebarChanges: boolean[] = []
   const props = {
     selectedTheme: ApplicationTheme.Light,
+    selectedSkinId: 'default',
+    onSelectedSkinChanged: () => {},
     onSelectedThemeChanged: () => {},
     selectedTabSize: 4,
     onSelectedTabSizeChanged: () => {},

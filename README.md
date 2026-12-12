@@ -214,6 +214,20 @@ history graph.
 
 <p align="center"><img src="docs/screenshots/tag-colors.png" alt="Tag colour rules with a live preview" width="560" /></p>
 
+### Theme styles
+
+**Options → Appearance → Theme style** changes the whole look of the app on
+top of the Light/Dark setting. It applies straight away (Cancel puts the old
+one back), and the pipeline window follows it too.
+
+- **Import theme…** loads your own `.css` file. Put `@name`, `@mode`
+  (`light`, `dark` or leave it out), `@author` and `@description` in a comment
+  at the top, and override the app's colour variables in a
+  `body.app-skin { … }` block.
+- **Create a theme from the current colours…** saves a ready-to-edit file
+  with every colour variable the app uses and its current value.
+- Imported themes can be removed from the same list.
+
 ### Pinned branches
 
 Right-click a branch in the branch list (or the **Current branch** button) →

@@ -8,6 +8,7 @@ import {
   ApplicationTheme,
   getPersistedThemeName,
 } from '../ui/lib/application-theme'
+import { applySkin, getSelectedSkin, onSkinsChanged } from '../lib/app-skins'
 
 if (!process.env.TEST_ENV) {
   require('./styles/pipeline.scss')
@@ -18,14 +19,19 @@ document.body.classList.add(`platform-${process.platform}`)
 /** Follow the app's theme (and the system's, when it's set to follow it). */
 function applyTheme() {
   const setting = getPersistedThemeName()
+  const skin = getSelectedSkin()
+  applySkin(document, skin)
   const dark =
-    setting === ApplicationTheme.Dark ||
-    (setting === ApplicationTheme.System &&
-      window.matchMedia('(prefers-color-scheme: dark)').matches)
+    skin.mode !== null
+      ? skin.mode === 'dark'
+      : setting === ApplicationTheme.Dark ||
+        (setting === ApplicationTheme.System &&
+          window.matchMedia('(prefers-color-scheme: dark)').matches)
   document.body.classList.toggle('theme-dark', dark)
   document.body.classList.toggle('theme-light', !dark)
 }
 applyTheme()
+onSkinsChanged(applyTheme)
 window
   .matchMedia('(prefers-color-scheme: dark)')
   .addEventListener('change', applyTheme)

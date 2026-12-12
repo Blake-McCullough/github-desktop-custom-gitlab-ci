@@ -5,9 +5,12 @@ import {
   getCurrentlyAppliedTheme,
 } from './lib/application-theme'
 import * as ipcRenderer from '../lib/ipc-renderer'
+import { applySkin, BuiltInSkins, IAppSkin } from '../lib/app-skins'
 
 interface IAppThemeProps {
   readonly theme: ApplicationTheme
+  /** The theme style to apply on top of the light or dark theme. */
+  readonly skin?: IAppSkin
 }
 
 /**
@@ -43,10 +46,20 @@ export class AppTheme extends React.PureComponent<IAppThemeProps> {
     }
 
     const newThemeClassName = `theme-${getThemeName(themeToDisplay)}`
+    const skin = this.props.skin ?? BuiltInSkins[0]
+    const skinChanged =
+      !document.body.classList.contains(`skin-${skin.id}`) ||
+      skin.css.length > 0
+
+    if (skinChanged) {
+      applySkin(document, skin)
+    }
 
     if (!document.body.classList.contains(newThemeClassName)) {
       this.clearThemes()
       document.body.classList.add(newThemeClassName)
+      this.updateColorScheme()
+    } else if (skinChanged) {
       this.updateColorScheme()
     }
   }

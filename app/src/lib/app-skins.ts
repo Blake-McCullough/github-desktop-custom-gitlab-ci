@@ -1,0 +1,275 @@
+/**
+ * Theme styles ("skins") layered on top of the light/dark theme.
+ *
+ * A style can restyle the whole app. Built-in styles ship as SCSS scoped to a
+ * `skin-<id>` body class; imported styles are plain CSS files that are added
+ * to the page in a `<style>` element. Styles can force light or dark mode.
+ */
+
+export type SkinMode = 'light' | 'dark' | null
+
+export interface ISkinPreview {
+  readonly window: string
+  readonly toolbar: string
+  readonly sidebar: string
+  readonly accent: string
+  readonly text: string
+}
+
+export interface IAppSkin {
+  readonly id: string
+  readonly name: string
+  readonly description: string
+  readonly author: string | null
+  /** Forces the app into light or dark mode while the style is on. */
+  readonly mode: SkinMode
+  readonly builtIn: boolean
+  /** CSS for imported styles; built-in styles are compiled into the app. */
+  readonly css: string
+  readonly preview: ISkinPreview
+}
+
+export const DefaultSkinId = 'default'
+
+export const BuiltInSkins: ReadonlyArray<IAppSkin> = [
+  {
+    id: DefaultSkinId,
+    name: 'Default',
+    description: 'The standard GitHub Desktop look, in light or dark.',
+    author: null,
+    mode: null,
+    builtIn: true,
+    css: '',
+    preview: {
+      window: '#ffffff',
+      toolbar: '#24292e',
+      sidebar: '#f6f8fa',
+      accent: '#0969da',
+      text: '#24292e',
+    },
+  },
+]
+
+const SelectedKey = 'app-skin'
+const CustomKey = 'app-skins/custom'
+export const MaxSkinFileSize = 256 * 1024
+
+type Listener = () => void
+const listeners = new Set<Listener>()
+let storageListenerAdded = false
+
+function notify() {
+  listeners.forEach(l => l())
+}
+
+function readCustomSkins(): ReadonlyArray<IAppSkin> {
+  try {
+    const raw = localStorage.getItem(CustomKey)
+    const parsed: unknown = raw === null ? [] : JSON.parse(raw)
+    if (!Array.isArray(parsed)) {
+      return []
+    }
+    return parsed.filter(
+      (s): s is IAppSkin =>
+        s !== null &&
+        typeof s === 'object' &&
+        typeof s.id === 'string' &&
+        typeof s.name === 'string' &&
+        typeof s.css === 'string' &&
+        typeof s.preview === 'object'
+    )
+  } catch {
+    return []
+  }
+}
+
+function writeCustomSkins(skins: ReadonlyArray<IAppSkin>) {
+  localStorage.setItem(CustomKey, JSON.stringify(skins))
+}
+
+export function getSkins(): ReadonlyArray<IAppSkin> {
+  return [...BuiltInSkins, ...readCustomSkins()]
+}
+
+export function getSkin(id: string): IAppSkin | undefined {
+  return getSkins().find(s => s.id === id)
+}
+
+export function getSelectedSkinId(): string {
+  try {
+    const id = localStorage.getItem(SelectedKey)
+    return id !== null && getSkin(id) !== undefined ? id : DefaultSkinId
+  } catch {
+    return DefaultSkinId
+  }
+}
+
+export function getSelectedSkin(): IAppSkin {
+  return getSkin(getSelectedSkinId()) ?? BuiltInSkins[0]
+}
+
+export function setSelectedSkinId(id: string) {
+  if (id === DefaultSkinId) {
+    localStorage.removeItem(SelectedKey)
+  } else {
+    localStorage.setItem(SelectedKey, id)
+  }
+  notify()
+}
+
+/** Add or replace an imported style (matched by id). */
+export function addCustomSkin(skin: IAppSkin) {
+  const others = readCustomSkins().filter(s => s.id !== skin.id)
+  writeCustomSkins([...others, skin])
+  notify()
+}
+
+export function removeCustomSkin(id: string) {
+  writeCustomSkins(readCustomSkins().filter(s => s.id !== id))
+  if (localStorage.getItem(SelectedKey) === id) {
+    localStorage.removeItem(SelectedKey)
+  }
+  notify()
+}
+
+/**
+ * Run `listener` when the chosen style or the list of styles changes, in this
+ * window or another one (the pipeline window shares storage with the app).
+ */
+export function onSkinsChanged(listener: Listener): () => void {
+  if (!storageListenerAdded && typeof window !== 'undefined') {
+    storageListenerAdded = true
+    window.addEventListener('storage', e => {
+      if (e.key === SelectedKey || e.key === CustomKey) {
+        notify()
+      }
+    })
+  }
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+function slug(text: string) {
+  return (
+    text
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 40) || 'theme'
+  )
+}
+
+function readMeta(css: string, key: string): string | null {
+  const match = new RegExp(`@${key}\\s*:?\\s*([^\\n*]+)`, 'i').exec(css)
+  const value = match?.[1].trim()
+  return value ? value : null
+}
+
+function readColor(css: string, variable: string, fallback: string) {
+  const match = new RegExp(`--${variable}\\s*:\\s*([^;]+);`).exec(css)
+  return match ? match[1].trim() : fallback
+}
+
+/**
+ * Turn the contents of a CSS theme file into a style. Metadata comes from
+ * `@name`, `@mode` (light, dark or any), `@author` and `@description` lines
+ * in a comment at the top of the file.
+ */
+export function parseSkinFile(css: string, fileName: string): IAppSkin {
+  if (css.trim().length === 0) {
+    throw new Error('The theme file is empty.')
+  }
+  if (css.length > MaxSkinFileSize) {
+    throw new Error('The theme file is larger than 256 KB.')
+  }
+  if (/<\/?\s*(style|script|html|head|body)\b/i.test(css)) {
+    throw new Error('The theme file must be plain CSS, not HTML.')
+  }
+
+  const baseName = fileName.replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, '')
+  const name = readMeta(css, 'name') ?? baseName
+  const modeText = readMeta(css, 'mode')?.toLowerCase()
+  const mode: SkinMode =
+    modeText === 'light' ? 'light' : modeText === 'dark' ? 'dark' : null
+
+  const windowColor = readColor(
+    css,
+    'background-color',
+    mode === 'dark' ? '#1f2428' : '#ffffff'
+  )
+  return {
+    id: `custom-${slug(name)}`,
+    name,
+    description: readMeta(css, 'description') ?? `Imported from ${baseName}`,
+    author: readMeta(css, 'author'),
+    mode,
+    builtIn: false,
+    css,
+    preview: {
+      window: windowColor,
+      toolbar: readColor(css, 'toolbar-background-color', '#24292e'),
+      sidebar: readColor(css, 'box-alt-background-color', windowColor),
+      accent: readColor(css, 'link-button-color', '#0969da'),
+      text: readColor(css, 'text-color', mode === 'dark' ? '#fff' : '#24292e'),
+    },
+  }
+}
+
+/**
+ * A starting point for a theme file: every colour variable the app uses with
+ * its current value, ready to edit and import.
+ */
+export function buildSkinTemplate(
+  variables: ReadonlyArray<readonly [string, string]>,
+  mode: 'light' | 'dark'
+): string {
+  const lines = variables.map(([name, value]) => `  ${name}: ${value};`)
+  return [
+    '/*',
+    ' * @name My theme',
+    ` * @mode ${mode}`,
+    ' * @author Your name',
+    ' * @description What this theme looks like',
+    ' *',
+    ' * Change any value below, delete the ones you leave alone, and import',
+    ' * the file under Options → Appearance → Theme style. You can also add',
+    ' * your own rules below, scoped to body.app-skin.',
+    ' */',
+    '',
+    'body.app-skin {',
+    ...lines,
+    '}',
+    '',
+  ].join('\n')
+}
+
+const SkinStyleElementId = 'app-skin-css'
+
+/** Apply a style's body classes and CSS to a document. */
+export function applySkin(doc: Document, skin: IAppSkin) {
+  const body = doc.body
+  for (const className of [...body.classList]) {
+    if (className.startsWith('skin-') || className === 'app-skin') {
+      body.classList.remove(className)
+    }
+  }
+  body.classList.add(`skin-${skin.id}`)
+  if (skin.id !== DefaultSkinId) {
+    body.classList.add('app-skin')
+  }
+
+  let style = doc.getElementById(SkinStyleElementId)
+  if (skin.css.length === 0) {
+    style?.remove()
+    return
+  }
+  if (style === null) {
+    style = doc.createElement('style')
+    style.id = SkinStyleElementId
+  }
+  // Keep it last so it wins over the app's own styles.
+  doc.head.appendChild(style)
+  if (style.textContent !== skin.css) {
+    style.textContent = skin.css
+  }
+}
