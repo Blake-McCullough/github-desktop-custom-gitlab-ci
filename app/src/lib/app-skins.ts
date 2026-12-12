@@ -48,6 +48,23 @@ export const BuiltInSkins: ReadonlyArray<IAppSkin> = [
       text: '#24292e',
     },
   },
+  {
+    id: 'windows-xp',
+    name: 'Windows XP',
+    description:
+      'Luna blue title bars, beige panels, glossy buttons and Tahoma. Always light.',
+    author: null,
+    mode: 'light',
+    builtIn: true,
+    css: '',
+    preview: {
+      window: '#ece9d8',
+      toolbar: '#0a5fd8',
+      sidebar: '#7ba2e7',
+      accent: '#316ac5',
+      text: '#000000',
+    },
+  },
 ]
 
 const SelectedKey = 'app-skin'

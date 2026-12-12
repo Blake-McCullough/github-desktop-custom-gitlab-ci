@@ -228,6 +228,15 @@ one back), and the pipeline window follows it too.
   with every colour variable the app uses and its current value.
 - Imported themes can be removed from the same list.
 
+Built-in styles:
+
+- **Default**: the standard look, in light or dark.
+- **Windows XP**: Luna blue toolbar and title bars, beige panels, glossy
+  buttons with the orange hover glow, Explorer-style task pane for the
+  repositories sidebar, XP tabs and scroll bars, and a Bliss-style sky when
+  you have no repositories. Always light, and uses Tahoma when it's
+  installed.
+
 ### Pinned branches
 
 Right-click a branch in the branch list (or the **Current branch** button) →

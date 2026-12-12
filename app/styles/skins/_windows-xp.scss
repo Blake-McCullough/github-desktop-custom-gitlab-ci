@@ -1,0 +1,289 @@
+// Windows XP style for the main window. See _windows-xp-common.scss for the
+// colours and controls it shares with the pipeline window.
+@import 'windows-xp-common';
+
+body.skin-windows-xp {
+  // Push buttons everywhere except the toolbar, which keeps flat buttons on
+  // its blue bar like an XP Explorer toolbar.
+  .button-component {
+    @include xp-button-face;
+    height: 23px;
+    padding: 0 12px;
+  }
+
+  .button-component[type='submit'],
+  .button-component-primary {
+    color: #000;
+    box-shadow: inset 0 0 0 1px #9cb6e8, inset 0 0 0 2px #c7d8f7;
+
+    &:not([aria-disabled='true']):hover {
+      color: #000;
+    }
+  }
+
+  .link-button-component {
+    color: $xp-blue;
+    text-decoration: underline;
+  }
+
+  // ----- In-app menu bar (Linux and Windows) -----------------------------
+  #desktop-app-title-bar,
+  #app-menu-bar {
+    background: $xp-face;
+    color: #000;
+  }
+
+  #desktop-app-title-bar {
+    border-bottom: 1px solid #d8d2bd;
+  }
+
+  #app-menu-bar .toolbar-dropdown:not(.open) > .toolbar-button > button {
+    color: #000;
+  }
+
+  // ----- Toolbar: Luna blue bar with flat buttons -------------------------
+  #desktop-app-toolbar {
+    @include xp-luna-blue;
+    border-bottom: 1px solid $xp-button-border;
+
+    .toolbar-button > .button-component,
+    .toolbar-button > button {
+      background: transparent;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      height: 100%;
+      color: var(--toolbar-button-color);
+
+      &:hover:not(:disabled) {
+        background: var(--toolbar-button-hover-background-color);
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+      }
+    }
+
+    .toolbar-dropdown.open > .toolbar-button > button,
+    .toolbar-dropdown.open > .toolbar-button > button:hover:not(:disabled) {
+      background: $xp-face;
+      box-shadow: none;
+      color: #000;
+
+      .description,
+      .octicon {
+        color: #000;
+        fill: #000;
+      }
+    }
+
+    .toolbar-button + .toolbar-button,
+    .toolbar-dropdown + .toolbar-dropdown,
+    .toolbar-dropdown + .toolbar-button,
+    .toolbar-button + .toolbar-dropdown {
+      border-left: 1px solid rgba(0, 0, 0, 0.2);
+      box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.2);
+    }
+  }
+
+  // ----- Tabs ------------------------------------------------------------
+  .tab-bar.tabs {
+    background: $xp-face;
+    padding: 2px 2px 0;
+    gap: 1px;
+    border-bottom: 1px solid $xp-border;
+
+    .tab-bar-item {
+      background: linear-gradient(to bottom, #fff 0%, #f3f3ef 70%, #e3e2da 100%);
+      border: 1px solid $xp-border;
+      border-bottom: none;
+      border-radius: 3px 3px 0 0;
+      color: #000;
+
+      &:hover {
+        border-top: 2px solid $xp-hover-glow;
+      }
+
+      &.selected {
+        background: #fcfcfe;
+        border-top: 3px solid var(--tab-bar-active-color);
+        font-weight: bold;
+        box-shadow: none;
+      }
+    }
+  }
+
+  // The vertical tabs in Options are like the list in an XP control panel.
+  .tab-bar.vertical .tab-bar-item {
+    color: #000;
+    border-radius: 0;
+
+    &:hover {
+      background: $xp-task-pane-light;
+    }
+
+    &.selected {
+      background: $xp-selection;
+      color: #fff;
+      border: none;
+
+      .octicon {
+        fill: #fff;
+        color: #fff;
+      }
+    }
+  }
+
+  .tab-bar.switch .tab-bar-item.selected {
+    background: $xp-selection;
+    color: #fff;
+  }
+
+  // ----- Repositories sidebar as an Explorer task pane --------------------
+  .repositories-sidebar {
+    background: linear-gradient(to bottom, $xp-task-pane 0%, #6375d6 100%);
+    border-right: 1px solid $xp-button-border;
+
+    .repositories-sidebar-header {
+      color: #fff;
+
+      .title,
+      .total {
+        color: #fff;
+      }
+
+      .octicon {
+        fill: #fff;
+      }
+    }
+
+    .repositories-sidebar-group {
+      margin: 0 var(--spacing) var(--spacing);
+      background: $xp-task-pane-light;
+      border: 1px solid #fff;
+      border-radius: 3px 3px 0 0;
+    }
+
+    .repositories-sidebar-group-header {
+      background: linear-gradient(to right, #fff 0%, #c6d3f7 100%);
+      color: #215dc6;
+      font-weight: bold;
+      border-radius: 3px 3px 0 0;
+
+      &:hover {
+        color: #428eff;
+      }
+    }
+
+    .list-item {
+      color: #215dc6;
+
+      &.selected {
+        color: #fff;
+      }
+    }
+  }
+
+  // ----- Dialogs: blue title bar with a red close button ------------------
+  dialog {
+    background: $xp-face;
+    border: 3px solid #0831d9;
+    border-top: none;
+    border-radius: 8px 8px 0 0;
+    box-shadow: 2px 2px 10px rgba(0, 0, 0, 0.4);
+    overflow: hidden;
+
+    .dialog-header {
+      @include xp-luna-blue;
+      height: 30px;
+      padding: 0 var(--spacing);
+      border-bottom: none;
+
+      h1 {
+        color: #fff;
+        font-size: 13px;
+        font-weight: bold;
+        text-shadow: 1px 1px #0f1089;
+      }
+
+      svg.icon {
+        fill: #fff;
+      }
+
+      .close {
+        width: 21px;
+        height: 21px;
+        margin: 0;
+        border: 1px solid #fff;
+        border-radius: 3px;
+        background: radial-gradient(circle at 90% 90%, #cc4614 0%, #dc6527 55%, #cd7546 70%, $xp-close-red 100%);
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+
+        .octicon {
+          fill: #fff;
+          color: #fff;
+        }
+
+        &:hover {
+          filter: brightness(1.15);
+        }
+      }
+    }
+
+    .dialog-content {
+      background: $xp-face;
+    }
+
+    .dialog-footer {
+      background: $xp-face;
+      border-top: none;
+    }
+  }
+
+  // ----- Drop-downs ------------------------------------------------------
+  #foldout-container .foldout {
+    background: #fff;
+    border: 1px solid #848484;
+    box-shadow: 2px 2px 4px rgba(0, 0, 0, 0.35);
+  }
+
+  .list-item.selected .octicon {
+    fill: currentColor;
+  }
+
+  // ----- No repositories: the Bliss-style sky and hill --------------------
+  #no-repositories {
+    background: radial-gradient(ellipse 120% 60% at 30% 110%, #5aa133 0%, #3f8a24 55%, transparent 56%), radial-gradient(ellipse 90% 50% at 85% 115%, #6db33f 0%, #4c9a2a 60%, transparent 61%),
+      linear-gradient(to bottom, #2a6fd8 0%, #6fa6ec 45%, #b8d6f6 70%, #dfeefc 100%);
+
+    > section {
+      background: $xp-face;
+      border: 3px solid #0831d9;
+      border-radius: 8px 8px 0 0;
+      box-shadow: 4px 4px 14px rgba(0, 0, 0, 0.35);
+      overflow: hidden;
+    }
+
+    header {
+      @include xp-luna-blue;
+      align-self: stretch;
+      margin-bottom: var(--spacing-double);
+      padding: 6px var(--spacing);
+
+      h1 {
+        color: #fff;
+        font-size: 14px;
+        font-weight: bold;
+        text-shadow: 1px 1px #0f1089;
+      }
+
+      p {
+        color: #e7efff;
+      }
+    }
+
+    .content {
+      padding: 0 var(--spacing-double) var(--spacing-double);
+    }
+  }
+}

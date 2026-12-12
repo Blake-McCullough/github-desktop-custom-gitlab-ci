@@ -1,0 +1,179 @@
+// Windows XP (Luna blue) style: colours, fonts, buttons, fields and scroll
+// bars shared by the main window and the pipeline window. Everything is
+// scoped to body.skin-windows-xp so it only applies when the style is chosen.
+
+$xp-font: Tahoma, 'Segoe UI', Verdana, 'DejaVu Sans', sans-serif;
+$xp-face: #ece9d8;
+$xp-face-light: #f7f6ef;
+$xp-window: #ffffff;
+$xp-border: #919b9c;
+$xp-field-border: #7f9db9;
+$xp-selection: #316ac5;
+$xp-blue-dark: #0a246a;
+$xp-blue: #0054e3;
+$xp-blue-light: #3d95ff;
+$xp-task-pane: #7ba2e7;
+$xp-task-pane-light: #d6dff7;
+$xp-button-border: #003c74;
+$xp-hover-glow: #f8b33a;
+$xp-focus-ring: #7da2ce;
+$xp-green: #21a121;
+$xp-close-red: #e04343;
+
+// The glossy blue title bar of an XP window.
+@mixin xp-luna-blue {
+  background: linear-gradient(to bottom, #0997ff 0%, #0053ee 8%, #0050ee 40%, #06f 88%, #06f 93%, #005bff 95%, #003dd7 96%, #003dd7 100%);
+  color: #fff;
+}
+
+// An XP push button: pale gradient face, dark blue rounded border and an
+// orange glow on hover.
+@mixin xp-button-face {
+  font-family: $xp-font;
+  color: #000;
+  background: linear-gradient(to bottom, #fff 0%, #ecebe6 86%, #d6d0c5 100%);
+  border: 1px solid $xp-button-border;
+  border-radius: 3px;
+  box-shadow: none;
+
+  &:hover:not(:disabled):not([aria-disabled='true']) {
+    background: linear-gradient(to bottom, #fff 0%, #ecebe6 86%, #d6d0c5 100%);
+    box-shadow: inset -1px 1px 0 #fff0cf, inset 1px 2px 0 #fdd889, inset -2px 2px 0 #fbc761, inset 2px -2px 0 #e5a01a;
+    color: #000;
+  }
+
+  &:active:not(:disabled):not([aria-disabled='true']) {
+    background: linear-gradient(to bottom, #cdcac3 0%, #e3e3db 8%, #f2f2f1 100%);
+    box-shadow: none;
+  }
+
+  &:focus-visible {
+    box-shadow: inset -1px 1px 0 #cee7ff, inset 1px 2px 0 #98b8ea, inset -2px 2px 0 #bcd4f6, inset 2px -2px 0 #89ade4;
+    outline: 1px dotted #000;
+    outline-offset: -4px;
+  }
+
+  &:disabled,
+  &[aria-disabled='true'] {
+    color: #a1a192;
+    border-color: #c9c7ba;
+    background: $xp-face-light;
+  }
+}
+
+body.skin-windows-xp {
+  --font-family-sans-serif: #{$xp-font};
+  --font-size: 11px;
+  --font-size-sm: 11px;
+  --font-size-xs: 10px;
+
+  --text-color: #000000;
+  --text-secondary-color: #4d4d4d;
+  --background-color: #{$xp-window};
+  --box-background-color: #{$xp-window};
+  --box-alt-background-color: #{$xp-face};
+  --box-border-color: #{$xp-border};
+  --base-border: 1px solid #{$xp-border};
+  --border-radius: 3px;
+
+  --box-selected-background-color: #{$xp-face};
+  --box-selected-text-color: #000000;
+  --box-selected-active-background-color: #{$xp-selection};
+  --box-selected-active-text-color: #ffffff;
+  --box-selected-active-border-color: #{$xp-selection};
+  --list-item-hover-background-color: #{$xp-task-pane-light};
+
+  --link-button-color: #{$xp-blue};
+  --link-button-hover-color: #{$xp-blue-light};
+  --focus-color: #{$xp-focus-ring};
+  --accent-color: #{$xp-selection};
+  --button-background: #{$xp-selection};
+  --button-hover-background: #{$xp-blue-light};
+  --button-text-color: #000000;
+  --button-border-radius: 3px;
+
+  --toolbar-background-color: #{$xp-blue};
+  --toolbar-border-color: #{$xp-button-border};
+  --toolbar-text-color: #ffffff;
+  --toolbar-text-secondary-color: #d6e4ff;
+  --toolbar-button-color: #ffffff;
+  --toolbar-button-secondary-color: #d6e4ff;
+  --toolbar-button-background-color: transparent;
+  --toolbar-button-border-color: rgba(0, 0, 0, 0.25);
+  --toolbar-button-hover-color: #ffffff;
+  --toolbar-button-hover-background-color: rgba(255, 255, 255, 0.18);
+  --toolbar-button-hover-border-color: rgba(0, 0, 0, 0.25);
+  --toolbar-button-active-color: #000000;
+  --toolbar-button-active-background-color: #{$xp-face};
+  --toolbar-button-active-border-color: #{$xp-border};
+  --toolbar-button-focus-background-color: rgba(255, 255, 255, 0.25);
+
+  --app-menu-button-color: #000000;
+  --app-menu-button-hover-color: #ffffff;
+  --app-menu-button-hover-background-color: #{$xp-selection};
+  --app-menu-button-active-color: #ffffff;
+  --app-menu-button-active-background-color: #{$xp-selection};
+  --app-menu-pane-color: #000000;
+  --app-menu-pane-background-color: #ffffff;
+  --app-menu-divider-color: #aca899;
+
+  --tab-bar-active-color: #e68b2c;
+  --tab-bar-background-color: #{$xp-face};
+  --tab-bar-hover-background-color: #fff4d9;
+
+  --scroll-bar-thumb-background-color: #c1d3fb;
+  --scroll-bar-thumb-background-color-active: #b6c9f6;
+  --text-field-focus-shadow-color: transparent;
+  --tooltip-background-color: #ffffe1;
+  --tooltip-color: #000000;
+  --win32-title-bar-background-color: #{$xp-blue};
+
+  font-family: $xp-font;
+  accent-color: $xp-green;
+
+  input[type='text'],
+  input[type='search'],
+  input[type='password'],
+  input[type='email'],
+  input[type='url'],
+  input[type='number'],
+  textarea,
+  select {
+    font-family: $xp-font;
+    border: 1px solid $xp-field-border;
+    border-radius: 0;
+    background-color: #fff;
+    color: #000;
+
+    &:focus {
+      border-color: $xp-field-border;
+      box-shadow: none;
+      outline: none;
+    }
+  }
+
+  ::-webkit-scrollbar {
+    width: 17px;
+    height: 17px;
+    background: #f4f4f0;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: linear-gradient(to right, #eeede5, #f7f7f4);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border: 1px solid #fff;
+    border-radius: 3px;
+    background: linear-gradient(to right, #c8d6fb, #b8cbf8 50%, #a9c0f5);
+    box-shadow: inset 0 0 0 1px #9eb4e8;
+
+    &:hover {
+      background: linear-gradient(to right, #dae6fe, #c9d8fd 50%, #b9cdfb);
+    }
+  }
+
+  ::-webkit-scrollbar-corner {
+    background: $xp-face;
+  }
+}

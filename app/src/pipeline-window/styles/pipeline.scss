@@ -975,3 +975,90 @@ button.test-name {
     outline: 1px solid #f0c674;
   }
 }
+
+/* ---------------------------- Windows XP style ---------------------------- */
+@import '../../../styles/skins/windows-xp-common';
+
+body.skin-windows-xp {
+  background: $xp-face;
+
+  button {
+    @include xp-button-face;
+  }
+
+  .pipeline-header {
+    @include xp-luna-blue;
+    border-bottom: 1px solid $xp-button-border;
+
+    h1 {
+      color: #fff;
+      text-shadow: 1px 1px #0f1089;
+    }
+
+    .pipeline-meta,
+    .pipeline-meta a {
+      color: #e7efff;
+    }
+
+    .status-badge {
+      background: #fff;
+      text-shadow: none;
+    }
+  }
+
+  .pipeline-view-switch {
+    background: $xp-face;
+    padding-top: 4px;
+    gap: 1px;
+    border-bottom: 1px solid $xp-border;
+
+    button {
+      background: linear-gradient(to bottom, #fff 0%, #f3f3ef 70%, #e3e2da 100%);
+      border: 1px solid $xp-border;
+      border-bottom: none;
+      border-radius: 3px 3px 0 0;
+      color: #000;
+      box-shadow: none;
+
+      &:hover:not(:disabled) {
+        border-top: 2px solid $xp-hover-glow;
+        box-shadow: none;
+      }
+
+      &.selected {
+        background: #fcfcfe;
+        border-top: 3px solid #e68b2c;
+        border-bottom-color: transparent;
+        font-weight: bold;
+      }
+    }
+  }
+
+  .pipeline-body,
+  .pipeline-jobs {
+    background: #fff;
+  }
+
+  .graph-job {
+    background: linear-gradient(to bottom, #fff 0%, #f1efe6 100%);
+    border: 1px solid $xp-border;
+    border-radius: 3px;
+
+    button {
+      background: transparent;
+      border: none;
+      box-shadow: none;
+    }
+
+    &.selected {
+      border-color: $xp-selection;
+      box-shadow: 0 0 0 1px $xp-selection;
+    }
+  }
+
+  .job-row.selected,
+  .pipeline-job.selected {
+    background: $xp-selection;
+    color: #fff;
+  }
+}
