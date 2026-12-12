@@ -1,0 +1,177 @@
+// Synthwave style: deep purple night, neon pink and cyan glow. Shared by the
+// main window and the pipeline window, scoped to body.skin-synthwave.
+
+$sw-night: #140b2d;
+$sw-panel: #1d1140;
+$sw-panel-alt: #261552;
+$sw-border: #3e2878;
+$sw-text: #f6ecff;
+$sw-text-dim: #b4a1e0;
+$sw-pink: #ff2a6d;
+$sw-pink-soft: #ff6ea0;
+$sw-cyan: #05d9e8;
+$sw-yellow: #f9c80e;
+$sw-purple: #7b2fff;
+
+@mixin sw-neon-text($color) {
+  color: $color;
+  text-shadow: 0 0 4px rgba($color, 0.8), 0 0 12px rgba($color, 0.45);
+}
+
+@mixin sw-toolbar {
+  background: linear-gradient(to bottom, #2d1065 0%, #1b0b42 100%);
+  border-bottom: 1px solid $sw-pink;
+  box-shadow: 0 1px 12px rgba($sw-pink, 0.55);
+}
+
+// Outlined neon button that lights up on hover.
+@mixin sw-button {
+  background: rgba($sw-cyan, 0.06);
+  color: $sw-cyan;
+  border: 1px solid rgba($sw-cyan, 0.7);
+  border-radius: 4px;
+  box-shadow: none;
+  transition: box-shadow 120ms ease, background 120ms ease;
+
+  &:hover:not(:disabled):not([aria-disabled='true']) {
+    background: rgba($sw-cyan, 0.16);
+    color: #e9feff;
+    box-shadow: 0 0 8px rgba($sw-cyan, 0.7), inset 0 0 6px rgba($sw-cyan, 0.35);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px rgba($sw-yellow, 0.8);
+  }
+
+  &:disabled,
+  &[aria-disabled='true'] {
+    color: rgba($sw-text-dim, 0.6);
+    border-color: $sw-border;
+    background: transparent;
+  }
+}
+
+@mixin sw-primary-button {
+  background: linear-gradient(135deg, $sw-pink 0%, $sw-purple 100%);
+  color: #fff;
+  border: 1px solid $sw-pink-soft;
+  box-shadow: 0 0 8px rgba($sw-pink, 0.5);
+
+  &:hover:not(:disabled):not([aria-disabled='true']) {
+    background: linear-gradient(135deg, #ff4d85 0%, #8f4dff 100%);
+    color: #fff;
+    box-shadow: 0 0 14px rgba($sw-pink, 0.8);
+  }
+}
+
+body.skin-synthwave {
+  --text-color: #{$sw-text};
+  --text-secondary-color: #{$sw-text-dim};
+  --text-secondary-color-muted: #8b79bd;
+  --background-color: #{$sw-night};
+  --box-background-color: #{$sw-night};
+  --box-alt-background-color: #{$sw-panel};
+  --box-border-color: #{$sw-border};
+  --box-border-contrast-color: #{$sw-border};
+  --base-border: 1px solid #{$sw-border};
+  --contrast-border: 1px solid #{$sw-border};
+  --box-placeholder-color: #7e6cb3;
+
+  --box-selected-background-color: #{$sw-panel-alt};
+  --box-selected-text-color: #{$sw-text};
+  --box-selected-active-background-color: #{rgba($sw-pink, 0.28)};
+  --box-selected-active-text-color: #ffffff;
+  --box-selected-active-border-color: #{$sw-pink};
+  --box-hover-background-color: #{rgba($sw-cyan, 0.08)};
+  --list-item-hover-background-color: #{rgba($sw-cyan, 0.08)};
+
+  --link-button-color: #{$sw-cyan};
+  --link-button-hover-color: #7ff6ff;
+  --focus-color: #{$sw-yellow};
+  --accent-color: #{$sw-pink};
+  --button-background: #{$sw-pink};
+  --button-hover-background: #ff4d85;
+  --button-text-color: #ffffff;
+  --secondary-button-background: transparent;
+  --secondary-button-border-color: #{$sw-cyan};
+  --secondary-button-text-color: #{$sw-cyan};
+
+  --toolbar-background-color: #1b0b42;
+  --toolbar-border-color: #{$sw-pink};
+  --toolbar-text-color: #{$sw-text};
+  --toolbar-text-secondary-color: #{$sw-text-dim};
+  --toolbar-button-color: #{$sw-text};
+  --toolbar-button-secondary-color: #{$sw-text-dim};
+  --toolbar-button-background-color: transparent;
+  --toolbar-button-border-color: #{rgba($sw-pink, 0.35)};
+  --toolbar-button-hover-color: #ffffff;
+  --toolbar-button-hover-background-color: #{rgba($sw-pink, 0.15)};
+  --toolbar-button-hover-border-color: #{rgba($sw-pink, 0.35)};
+  --toolbar-button-active-color: #ffffff;
+  --toolbar-button-active-background-color: #{$sw-panel};
+  --toolbar-button-active-border-color: #{$sw-border};
+
+  --app-menu-button-color: #{$sw-text};
+  --app-menu-button-hover-color: #ffffff;
+  --app-menu-button-hover-background-color: #{rgba($sw-pink, 0.25)};
+  --app-menu-button-active-color: #ffffff;
+  --app-menu-button-active-background-color: #{rgba($sw-pink, 0.35)};
+  --app-menu-pane-color: #{$sw-text};
+  --app-menu-pane-secondary-color: #{$sw-text-dim};
+  --app-menu-pane-background-color: #{$sw-panel};
+  --app-menu-divider-color: #{$sw-border};
+
+  --tab-bar-active-color: #{$sw-pink};
+  --tab-bar-background-color: #{$sw-night};
+  --tab-bar-hover-background-color: #{rgba($sw-cyan, 0.06)};
+
+  --scroll-bar-thumb-background-color: #{rgba($sw-purple, 0.55)};
+  --scroll-bar-thumb-background-color-active: #{rgba($sw-pink, 0.7)};
+  --text-field-focus-shadow-color: #{rgba($sw-cyan, 0.35)};
+  --tooltip-background-color: #{$sw-panel-alt};
+  --tooltip-color: #{$sw-text};
+  --overlay-background-color: rgba(8, 2, 24, 0.7);
+  --win32-title-bar-background-color: #1b0b42;
+
+  --status-success-color: #3dffa8;
+  --status-error-color: #{$sw-pink};
+  --status-pending-color: #{$sw-yellow};
+
+  --syntax-keyword-color: #{$sw-pink};
+  --syntax-string-color: #{$sw-yellow};
+  --syntax-variable-color: #{$sw-cyan};
+  --syntax-type-color: #c792ff;
+  --syntax-comment-color: #7e6cb3;
+
+  accent-color: $sw-pink;
+  caret-color: $sw-cyan;
+
+  ::selection {
+    background: rgba($sw-pink, 0.45);
+    color: #fff;
+  }
+
+  input[type='text'],
+  input[type='search'],
+  input[type='password'],
+  input[type='email'],
+  input[type='url'],
+  input[type='number'],
+  textarea,
+  select {
+    background-color: rgba(0, 0, 0, 0.25);
+    border: 1px solid $sw-border;
+    color: $sw-text;
+
+    &:focus {
+      border-color: $sw-cyan;
+      box-shadow: 0 0 6px rgba($sw-cyan, 0.5);
+    }
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: linear-gradient(to bottom, $sw-purple, $sw-pink);
+    border-radius: 6px;
+  }
+}

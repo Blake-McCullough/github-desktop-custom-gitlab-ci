@@ -1062,3 +1062,79 @@ body.skin-windows-xp {
     color: #fff;
   }
 }
+
+/* ---------------------------- Synthwave style ----------------------------- */
+@import '../../../styles/skins/synthwave-common';
+
+body.skin-synthwave {
+  button {
+    @include sw-button;
+  }
+
+  .pipeline-header {
+    @include sw-toolbar;
+
+    h1 {
+      @include sw-neon-text($sw-text);
+    }
+
+    .status-badge {
+      text-shadow: none;
+    }
+  }
+
+  .pipeline-view-switch {
+    border-bottom-color: $sw-border;
+
+    button {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+      box-shadow: none;
+      color: $sw-text-dim;
+
+      &:hover:not(:disabled) {
+        background: transparent;
+        box-shadow: none;
+        color: $sw-text;
+      }
+
+      &.selected {
+        @include sw-neon-text($sw-pink-soft);
+        border-bottom-color: $sw-pink;
+      }
+    }
+  }
+
+  .pipeline-graph-edges .graph-edge {
+    stroke: rgba($sw-cyan, 0.65);
+  }
+
+  .graph-stage-label {
+    color: $sw-yellow;
+    letter-spacing: 0.08em;
+  }
+
+  .graph-job {
+    background: $sw-panel;
+    border-color: $sw-border;
+
+    button {
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      color: $sw-text;
+    }
+
+    &:hover {
+      border-color: $sw-cyan;
+      box-shadow: 0 0 10px rgba($sw-cyan, 0.45);
+    }
+
+    &.selected {
+      border-color: $sw-pink;
+      box-shadow: 0 0 12px rgba($sw-pink, 0.6);
+    }
+  }
+}

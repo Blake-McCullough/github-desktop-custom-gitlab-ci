@@ -65,6 +65,23 @@ export const BuiltInSkins: ReadonlyArray<IAppSkin> = [
       text: '#000000',
     },
   },
+  {
+    id: 'synthwave',
+    name: 'Synthwave',
+    description:
+      'Neon pink and cyan glow on a deep purple night, with a retro sun. Always dark.',
+    author: null,
+    mode: 'dark',
+    builtIn: true,
+    css: '',
+    preview: {
+      window: '#140b2d',
+      toolbar: '#ff2a6d',
+      sidebar: '#1d1140',
+      accent: '#05d9e8',
+      text: '#f6ecff',
+    },
+  },
 ]
 
 const SelectedKey = 'app-skin'

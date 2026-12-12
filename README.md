@@ -236,6 +236,9 @@ Built-in styles:
   repositories sidebar, XP tabs and scroll bars, and a Bliss-style sky when
   you have no repositories. Always light, and uses Tahoma when it's
   installed.
+- **Synthwave**: neon pink and cyan glow on a deep purple night, glowing
+  toolbar and tabs, outlined neon buttons, and a retro sun over a neon grid
+  when you have no repositories. Always dark.
 
 ### Pinned branches
 
