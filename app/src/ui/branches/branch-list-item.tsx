@@ -21,6 +21,9 @@ interface IBranchListItemProps {
   /** Specifies whether this item is currently selected */
   readonly isCurrentBranch: boolean
 
+  /** Whether the user has pinned this branch */
+  readonly isPinned?: boolean
+
   /** The characters in the branch name to highlight */
   readonly matches: IMatches
 
@@ -93,10 +96,15 @@ export class BranchListItem extends React.Component<
   }
 
   public render() {
-    const { authorDate, isCurrentBranch, name } = this.props
+    const { authorDate, isCurrentBranch, isPinned, name } = this.props
 
-    const icon = isCurrentBranch ? octicons.check : octicons.gitBranch
+    const icon = isCurrentBranch
+      ? octicons.check
+      : isPinned
+      ? octicons.pin
+      : octicons.gitBranch
     const className = classNames('branches-list-item', {
+      pinned: isPinned,
       'drop-target': this.state.isDragInProgress,
     })
 

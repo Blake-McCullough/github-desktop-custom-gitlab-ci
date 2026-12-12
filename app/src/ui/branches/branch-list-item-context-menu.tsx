@@ -9,6 +9,9 @@ interface IBranchContextMenuConfig {
   onViewPullRequestOnGitHub?: () => void
   onDeleteBranch?: (branchName: string) => void
   onCheckoutInNewWorktree?: (branch: Branch) => void
+  /** Whether the branch is pinned; only used with onTogglePin */
+  isPinned?: boolean
+  onTogglePin?: (branch: Branch) => void
 }
 
 export function generateBranchContextMenuItems(
@@ -21,8 +24,23 @@ export function generateBranchContextMenuItems(
     onViewPullRequestOnGitHub,
     onDeleteBranch,
     onCheckoutInNewWorktree,
+    isPinned,
+    onTogglePin,
   } = config
   const items = new Array<IMenuItem>()
+
+  if (onTogglePin !== undefined) {
+    items.push({
+      label: isPinned
+        ? __DARWIN__
+          ? 'Unpin Branch'
+          : 'Unpin branch'
+        : __DARWIN__
+        ? 'Pin Branch'
+        : 'Pin branch',
+      action: () => onTogglePin(branch),
+    })
+  }
 
   if (onRenameBranch !== undefined) {
     items.push({
@@ -60,9 +78,8 @@ export function generateBranchContextMenuItems(
     })
   }
 
-  items.push({ type: 'separator' })
-
   if (onDeleteBranch !== undefined) {
+    items.push({ type: 'separator' })
     items.push({
       label: 'Delete…',
       action: () => onDeleteBranch(branch.name),

@@ -23,6 +23,13 @@ import memoizeOne from 'memoize-one'
 import { getAuthors } from '../../lib/git/log'
 import { Repository } from '../../models/repository'
 import { formatDate } from '../../lib/format-date'
+import {
+  getPinnedBranches,
+  getPinnedBranchNames,
+  onPinnedBranchesChanged,
+  pinBranch,
+  unpinBranch,
+} from '../../lib/pinned-branches'
 
 const RowHeight = 30
 
@@ -138,6 +145,8 @@ interface IBranchListProps {
 
 interface IBranchListState {
   readonly commitAuthorDates: ReadonlyMap<string, Date>
+  /** Names of the branches pinned in this repository */
+  readonly pinnedBranchNames: ReadonlyArray<string>
 }
 
 const commitDateCache = new Map<string, Date>()
@@ -150,6 +159,8 @@ export class BranchList extends React.Component<
   private branchFilterList: SectionFilterList<IBranchListItem> | null = null
 
   private getGroups = memoizeOne(groupBranches)
+  private getPinned = memoizeOne(getPinnedBranches)
+  private unsubscribePins: (() => void) | null = null
   private getSelectedItem = memoizeOne(
     (groups: ReturnType<typeof groupBranches>, selectedBranch: Branch | null) =>
       groups
@@ -185,7 +196,8 @@ export class BranchList extends React.Component<
       this.props.defaultBranch,
       this.props.currentBranch,
       this.props.allBranches,
-      this.props.recentBranches
+      this.props.recentBranches,
+      this.getPinned(this.state.pinnedBranchNames, this.props.allBranches)
     )
   }
 
@@ -197,6 +209,7 @@ export class BranchList extends React.Component<
     super(props)
     this.state = {
       commitAuthorDates: new Map<string, Date>(),
+      pinnedBranchNames: getPinnedBranchNames(props.repository.id),
     }
   }
 
@@ -207,6 +220,10 @@ export class BranchList extends React.Component<
   }
 
   public componentDidUpdate(prevProps: IBranchListProps) {
+    if (prevProps.repository.id !== this.props.repository.id) {
+      this.refreshPinnedBranches()
+    }
+
     if (prevProps.allBranches !== this.props.allBranches) {
       this.populateCommitDates()
     }
@@ -247,6 +264,27 @@ export class BranchList extends React.Component<
 
   public componentDidMount() {
     this.populateCommitDates()
+    this.unsubscribePins = onPinnedBranchesChanged(this.refreshPinnedBranches)
+  }
+
+  public componentWillUnmount() {
+    this.unsubscribePins?.()
+    this.unsubscribePins = null
+  }
+
+  private refreshPinnedBranches = () => {
+    this.setState({
+      pinnedBranchNames: getPinnedBranchNames(this.props.repository.id),
+    })
+  }
+
+  private onTogglePin = (branch: Branch) => {
+    const { id } = this.props.repository
+    if (this.state.pinnedBranchNames.includes(branch.name)) {
+      unpinBranch(id, branch.name)
+    } else {
+      pinBranch(id, branch.name)
+    }
   }
 
   public render() {
@@ -289,18 +327,12 @@ export class BranchList extends React.Component<
     const { onRenameBranch, onDeleteBranch, onCheckoutInNewWorktree } =
       this.props
 
-    if (
-      onRenameBranch === undefined &&
-      onDeleteBranch === undefined &&
-      onCheckoutInNewWorktree === undefined
-    ) {
-      return
-    }
-
     const { branch } = item
 
     const items = generateBranchContextMenuItems({
       branch,
+      isPinned: this.state.pinnedBranchNames.includes(branch.name),
+      onTogglePin: this.onTogglePin,
       onRenameBranch,
       onDeleteBranch,
       onCheckoutInNewWorktree,
@@ -354,6 +386,7 @@ export class BranchList extends React.Component<
 
   private parseHeader(label: string): BranchGroupIdentifier | null {
     switch (label) {
+      case 'pinned':
       case 'default':
       case 'recent':
       case 'other':
@@ -386,7 +419,9 @@ export class BranchList extends React.Component<
   }
 
   private getGroupLabel(identifier: BranchGroupIdentifier) {
-    if (identifier === 'default') {
+    if (identifier === 'pinned') {
+      return __DARWIN__ ? 'Pinned Branches' : 'Pinned branches'
+    } else if (identifier === 'default') {
       return __DARWIN__ ? 'Default Branch' : 'Default branch'
     } else if (identifier === 'recent') {
       return __DARWIN__ ? 'Recent Branches' : 'Recent branches'

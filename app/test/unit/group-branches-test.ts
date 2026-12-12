@@ -60,4 +60,40 @@ describe('Branches grouping', () => {
     items = groups[2].items
     assert.equal(items[0].branch, otherBranch)
   })
+
+  it('puts pinned branches first and leaves them out of the other groups', () => {
+    const groups = groupBranches(
+      defaultBranch,
+      currentBranch,
+      allBranches,
+      recentBranches,
+      [otherBranch, recentBranches[0]]
+    )
+
+    assert.deepEqual(
+      groups.map(g => g.identifier),
+      ['pinned', 'default', 'other']
+    )
+    assert.deepEqual(
+      groups[0].items.map(i => i.branch.name),
+      ['other-branch', 'some-recent-branch']
+    )
+    assert.ok(groups[0].items.every(i => i.isPinned === true))
+    assert.equal(groups[2].items.length, 0)
+  })
+
+  it('drops the default group when the default branch is pinned', () => {
+    const groups = groupBranches(
+      defaultBranch,
+      currentBranch,
+      allBranches,
+      recentBranches,
+      [defaultBranch]
+    )
+
+    assert.deepEqual(
+      groups.map(g => g.identifier),
+      ['pinned', 'recent', 'other']
+    )
+  })
 })

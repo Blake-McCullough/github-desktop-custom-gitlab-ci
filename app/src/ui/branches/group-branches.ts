@@ -1,23 +1,39 @@
 import { Branch } from '../../models/branch'
 import { IFilterListGroup, IFilterListItem } from '../lib/filter-list'
 
-export type BranchGroupIdentifier = 'default' | 'recent' | 'other'
+export type BranchGroupIdentifier = 'pinned' | 'default' | 'recent' | 'other'
 
 export interface IBranchListItem extends IFilterListItem {
   readonly text: ReadonlyArray<string>
   readonly id: string
   readonly branch: Branch
+  /** Whether the user has pinned this branch */
+  readonly isPinned?: boolean
 }
 
 export function groupBranches(
   defaultBranch: Branch | null,
   currentBranch: Branch | null,
   allBranches: ReadonlyArray<Branch>,
-  recentBranches: ReadonlyArray<Branch>
+  recentBranches: ReadonlyArray<Branch>,
+  pinnedBranches: ReadonlyArray<Branch> = []
 ): ReadonlyArray<IFilterListGroup<IBranchListItem>> {
   const groups = new Array<IFilterListGroup<IBranchListItem>>()
 
-  if (defaultBranch) {
+  const pinnedNames = new Set(pinnedBranches.map(b => b.name))
+  if (pinnedBranches.length > 0) {
+    groups.push({
+      identifier: 'pinned',
+      items: pinnedBranches.map(branch => ({
+        text: [branch.name],
+        id: branch.name,
+        branch,
+        isPinned: true,
+      })),
+    })
+  }
+
+  if (defaultBranch && !pinnedNames.has(defaultBranch.name)) {
     groups.push({
       identifier: 'default',
       items: [
@@ -33,7 +49,7 @@ export function groupBranches(
   const recentBranchNames = new Set<string>()
   const defaultBranchName = defaultBranch ? defaultBranch.name : null
   const recentBranchesWithoutDefault = recentBranches.filter(
-    b => b.name !== defaultBranchName
+    b => b.name !== defaultBranchName && !pinnedNames.has(b.name)
   )
   if (recentBranchesWithoutDefault.length > 0) {
     const recentBranches = new Array<IBranchListItem>()
@@ -57,6 +73,7 @@ export function groupBranches(
     b =>
       b.name !== defaultBranchName &&
       !recentBranchNames.has(b.name) &&
+      !pinnedNames.has(b.name) &&
       !b.isDesktopForkRemoteBranch
   )
 

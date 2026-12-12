@@ -214,6 +214,13 @@ history graph.
 
 <p align="center"><img src="docs/screenshots/tag-colors.png" alt="Tag colour rules with a live preview" width="560" /></p>
 
+### Pinned branches
+
+Right-click a branch in the branch list (or the **Current branch** button) →
+**Pin branch** to keep it in a **Pinned branches** section at the top of the
+list. Pins are saved per repository, survive restarts and renames, and come
+back if a deleted branch is fetched again. **Unpin branch** removes it.
+
 ### Worktrees
 
 Right-click a repository → **View worktrees…** to see every worktree with

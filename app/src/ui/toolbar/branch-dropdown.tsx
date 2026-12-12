@@ -29,6 +29,11 @@ import { TooltipTarget } from '../lib/tooltip'
 import { BranchType, Branch } from '../../models/branch'
 import { PopupType } from '../../models/popup'
 import { generateBranchContextMenuItems } from '../branches/branch-list-item-context-menu'
+import {
+  isBranchPinned,
+  pinBranch,
+  unpinBranch,
+} from '../../lib/pinned-branches'
 import { showContextualMenu } from '../../lib/menu-item'
 import { Emoji } from '../../lib/emoji'
 import { enableResizingToolbarButtons } from '../../lib/feature-flag'
@@ -332,6 +337,8 @@ export class BranchDropdown extends React.Component<IBranchDropdownProps> {
 
     const items = generateBranchContextMenuItems({
       branch,
+      isPinned: isBranchPinned(this.props.repository.id, branch.name),
+      onTogglePin: this.onTogglePin,
       onRenameBranch: this.onRenameBranch,
       onViewBranchOnGitHub:
         isRepositoryWithGitHubRepository(this.props.repository) &&
@@ -345,6 +352,15 @@ export class BranchDropdown extends React.Component<IBranchDropdownProps> {
     })
 
     showContextualMenu(items)
+  }
+
+  private onTogglePin = (branch: Branch) => {
+    const { id } = this.props.repository
+    if (isBranchPinned(id, branch.name)) {
+      unpinBranch(id, branch.name)
+    } else {
+      pinBranch(id, branch.name)
+    }
   }
 
   private getBranchWithName(branchName: string): Branch | undefined {

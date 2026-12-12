@@ -1,4 +1,5 @@
 import { storePushAfterAssistedCommit } from './helpers/assisted-commit-push-storage'
+import { renamePinnedBranch } from '../pinned-branches'
 import {
   IRepositoryMovePlan,
   IRepositoryMoveResult,
@@ -5727,6 +5728,7 @@ export class AppStore extends TypedBaseStore<IAppState> {
     const gitStore = this.gitStoreCache.get(repository)
     await gitStore.performFailableOperation(async () => {
       await renameBranch(repository, branch, newName)
+      renamePinnedBranch(repository.id, branch.name, newName)
 
       const stashEntry = gitStore.desktopStashEntries.get(branch.name)
 
