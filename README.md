@@ -56,6 +56,11 @@ update window.
 - An always-visible, resizable, collapsible list of your repositories.
 - **Groups with colours**: create groups, drag repositories between them,
   and give each group a colour.
+- **Arrange groups in your own order**: drag a group's header up or down, or
+  right-click it → **Move up**, **Move down**, **Move to top** or
+  **Move to bottom** (Alt+↑ / Alt+↓ with the header focused).
+  **Sort groups A–Z** goes back to alphabetical. **Other** always stays last,
+  and the **Current repository** list follows the same order.
 - **Filter box** to find a repository quickly (Enter opens the first match).
 - Keyboard accessible; collapse or expand all groups from a group's
   right-click menu.

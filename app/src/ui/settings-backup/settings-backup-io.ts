@@ -13,6 +13,8 @@ import {
   getCollapsedGroupIds,
   getCustomGroups,
   getRepositoryGroupAssignments,
+  hasCustomGroupOrder,
+  setCustomGroupOrderByName,
   getShowRepositoriesSidebar,
   setGroupCollapsed,
   setRepositoryGroups,
@@ -105,6 +107,7 @@ export function buildSettingsBackup(
           collapsed: collapsed.has(g.id),
         })),
         repositories,
+        customOrder: hasCustomGroupOrder(),
       },
     }
   }
@@ -235,6 +238,9 @@ export function applySettingsBackup(
       if (g.collapsed === true) {
         setGroupCollapsed(group.id, true)
       }
+    }
+    if (backup.groups.customOrder === true) {
+      setCustomGroupOrderByName(backup.groups.groups.map(g => g.name))
     }
     const { matched } = matchRepositories(backup.groups.repositories, local)
     setRepositoryGroups(

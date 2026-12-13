@@ -1195,6 +1195,10 @@ export class App extends React.Component<IAppProps, IAppState> {
    * Alt key) is pressed.
    */
   private onWindowKeyDown = (event: KeyboardEvent) => {
+    // Note every key, even ones something else handled, so that releasing
+    // Alt after a shortcut like Alt+ArrowDown doesn't open the app menu.
+    this.lastKeyPressed = event.key
+
     if (event.defaultPrevented) {
       return
     }
@@ -1258,8 +1262,6 @@ export class App extends React.Component<IAppProps, IAppState> {
         this.props.dispatcher.setAccessKeyHighlightState(false)
       }
     }
-
-    this.lastKeyPressed = event.key
   }
 
   /**

@@ -122,16 +122,14 @@ export class ExportRepositoriesDialog extends React.Component<
     const sortRepos = (repos: ReadonlyArray<Repository>) =>
       [...repos].sort((a, b) => byName(a.alias ?? a.name, b.alias ?? b.name))
 
-    const custom = [...getCustomGroups()]
-      .sort((a, b) => byName(a.name, b.name))
-      .map(g => ({
-        id: g.id,
-        name: g.name,
-        color: g.color,
-        repositories: sortRepos(
-          props.repositories.filter(r => assignments.get(r.id) === g.id)
-        ),
-      }))
+    const custom = getCustomGroups().map(g => ({
+      id: g.id,
+      name: g.name,
+      color: g.color,
+      repositories: sortRepos(
+        props.repositories.filter(r => assignments.get(r.id) === g.id)
+      ),
+    }))
     const grouped = new Set(custom.flatMap(g => g.repositories.map(r => r.id)))
     const other = sortRepos(props.repositories.filter(r => !grouped.has(r.id)))
 

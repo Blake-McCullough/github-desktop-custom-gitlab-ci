@@ -24,7 +24,13 @@ import {
   getCollapsedGroupIds,
   getCustomGroups,
   getRepositoryGroupAssignments,
+  getGroupDropIndex,
   getSidebarCollapsed,
+  GroupMove,
+  hasCustomGroupOrder,
+  moveCustomGroup,
+  moveCustomGroupBy,
+  sortCustomGroupsByName,
   getSidebarWidth,
   hexToRgba,
   onCustomGroupsChanged,
@@ -107,6 +113,13 @@ interface IRepositoriesSidebarState {
   readonly collapsedGroupIds: ReadonlySet<string>
   readonly draggedRepositoryId: number | null
   readonly dragOverGroupId: string | null
+  /** The group whose header is being dragged to reorder it. */
+  readonly draggedGroupId: string | null
+  /** Where the dragged group would land if dropped now. */
+  readonly groupDropTarget: {
+    readonly groupId: string
+    readonly position: 'before' | 'after'
+  } | null
   readonly filterText: string
 
   /** Latest known GitLab pipeline states, keyed by repository id. */
@@ -138,6 +151,8 @@ export class RepositoriesSidebar extends React.PureComponent<
 > {
   private readonly disposables: Array<Disposable> = []
   private noticeTimer: number | null = null
+  /** A group header to give focus back to once a keyboard move renders. */
+  private focusGroupHeaderAfterUpdate: string | null = null
   private filterInputRef = React.createRef<HTMLInputElement>()
 
   private getSections = memoizeOne(
@@ -183,15 +198,14 @@ export class RepositoriesSidebar extends React.PureComponent<
           caseInsensitiveCompare(getDisplayName(x), getDisplayName(y))
         )
 
-      const sections: Array<IGroupSection> = [...customGroups]
-        .sort((x, y) => caseInsensitiveCompare(x.name, y.name))
-        .map(group => ({
-          id: group.id,
-          name: group.name,
-          isOther: false,
-          repositories: sortRepos(byGroup.get(group.id) ?? []),
-          color: group.color,
-        }))
+      // customGroups is already in display order (the user's or A–Z).
+      const sections: Array<IGroupSection> = customGroups.map(group => ({
+        id: group.id,
+        name: group.name,
+        isOther: false,
+        repositories: sortRepos(byGroup.get(group.id) ?? []),
+        color: group.color,
+      }))
 
       sections.push({
         id: OtherGroupId,
@@ -218,6 +232,8 @@ export class RepositoriesSidebar extends React.PureComponent<
       collapsedGroupIds: getCollapsedGroupIds(),
       draggedRepositoryId: null,
       dragOverGroupId: null,
+      draggedGroupId: null,
+      groupDropTarget: null,
       filterText: '',
       pipelineStatuses: gitLabPipelineStatusStore.getStatuses(),
       gitLabAuthError: gitLabPipelineStatusStore.getAuthError(),
@@ -239,6 +255,21 @@ export class RepositoriesSidebar extends React.PureComponent<
       }),
       onCustomGroupsChanged(this.refreshFromStore)
     )
+  }
+
+  public componentDidUpdate() {
+    const groupId = this.focusGroupHeaderAfterUpdate
+    if (groupId !== null) {
+      this.focusGroupHeaderAfterUpdate = null
+      // Moving a group re-orders its element, which drops focus.
+      document
+        .querySelector<HTMLElement>(
+          `.repositories-sidebar-group-header[data-group-id="${CSS.escape(
+            groupId
+          )}"]`
+        )
+        ?.focus()
+    }
   }
 
   public componentWillUnmount() {
@@ -327,10 +358,26 @@ export class RepositoriesSidebar extends React.PureComponent<
 
   private onGroupHeaderKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
     const groupId = event.currentTarget.dataset.groupId
-    if (groupId !== undefined && (event.key === 'Enter' || event.key === ' ')) {
+    if (groupId === undefined) {
+      return
+    }
+    if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
       setGroupCollapsed(groupId, !this.state.collapsedGroupIds.has(groupId))
+    } else if (
+      event.altKey &&
+      (event.key === 'ArrowUp' || event.key === 'ArrowDown') &&
+      groupId !== OtherGroupId
+    ) {
+      // Alt+Up/Down moves the focused group, keeping focus on its header.
+      event.preventDefault()
+      this.focusGroupHeaderAfterUpdate = groupId
+      this.onMoveGroup(groupId, event.key === 'ArrowUp' ? 'up' : 'down')
     }
+  }
+
+  private onMoveGroup = (groupId: string, move: GroupMove) => {
+    moveCustomGroupBy(groupId, move)
   }
 
   private onCollapseAll = (collapse: boolean) => {
@@ -557,6 +604,11 @@ export class RepositoriesSidebar extends React.PureComponent<
     const common: IMenuItem[] = [
       { type: 'separator' },
       { label: 'New group…', action: this.onNewGroupClick },
+      {
+        label: __DARWIN__ ? 'Sort Groups A–Z' : 'Sort groups A–Z',
+        action: sortCustomGroupsByName,
+        enabled: hasCustomGroupOrder() && this.state.customGroups.length > 1,
+      },
       { label: 'Collapse all groups', action: () => this.onCollapseAll(true) },
       { label: 'Expand all groups', action: () => this.onCollapseAll(false) },
     ]
@@ -596,8 +648,28 @@ export class RepositoriesSidebar extends React.PureComponent<
       },
       { label: 'Set color', submenu: this.buildGroupColorMenuItems(section) },
       { label: 'Delete group…', action: () => this.onDeleteGroup(section) },
+      { type: 'separator' },
+      ...this.buildMoveGroupMenuItems(section.id),
       ...common,
     ])
+  }
+
+  private buildMoveGroupMenuItems(groupId: string): ReadonlyArray<IMenuItem> {
+    const ids = this.state.customGroups.map(g => g.id)
+    const index = ids.indexOf(groupId)
+    const isFirst = index <= 0
+    const isLast = index === ids.length - 1
+    const item = (label: string, move: GroupMove, enabled: boolean) => ({
+      label,
+      action: () => this.onMoveGroup(groupId, move),
+      enabled,
+    })
+    return [
+      item(__DARWIN__ ? 'Move Up' : 'Move up', 'up', !isFirst),
+      item(__DARWIN__ ? 'Move Down' : 'Move down', 'down', !isLast),
+      item(__DARWIN__ ? 'Move to Top' : 'Move to top', 'top', !isFirst),
+      item(__DARWIN__ ? 'Move to Bottom' : 'Move to bottom', 'bottom', !isLast),
+    ]
   }
 
   private findSection(id: string | undefined) {
@@ -638,7 +710,55 @@ export class RepositoriesSidebar extends React.PureComponent<
     this.setState({ draggedRepositoryId: null, dragOverGroupId: null })
   }
 
+  private onGroupHeaderDragStart = (event: React.DragEvent<HTMLDivElement>) => {
+    const groupId = event.currentTarget.dataset.groupId
+    if (groupId === undefined || groupId === OtherGroupId) {
+      return
+    }
+    event.stopPropagation()
+    event.dataTransfer.effectAllowed = 'move'
+    event.dataTransfer.setData('application/x-desktop-sidebar-group', groupId)
+    this.setState({ draggedGroupId: groupId })
+  }
+
+  private onGroupHeaderDragEnd = () => {
+    this.setState({ draggedGroupId: null, groupDropTarget: null })
+  }
+
+  /** Track where a dragged group header would land within this group. */
+  private onGroupReorderDragOver(
+    event: React.DragEvent<HTMLDivElement>,
+    draggedGroupId: string
+  ) {
+    const groupId = event.currentTarget.dataset.groupId
+    if (groupId === undefined) {
+      return
+    }
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'move'
+
+    const rect = event.currentTarget.getBoundingClientRect()
+    const position: 'before' | 'after' =
+      groupId === OtherGroupId || event.clientY < rect.top + rect.height / 2
+        ? 'before'
+        : 'after'
+    const ids = this.state.customGroups.map(g => g.id)
+    const index = getGroupDropIndex(ids, draggedGroupId, groupId, position)
+    const target = index === null ? null : { groupId, position }
+    const current = this.state.groupDropTarget
+    if (
+      current?.groupId !== target?.groupId ||
+      current?.position !== target?.position
+    ) {
+      this.setState({ groupDropTarget: target })
+    }
+  }
+
   private onGroupDragOver = (event: React.DragEvent<HTMLDivElement>) => {
+    if (this.state.draggedGroupId !== null) {
+      this.onGroupReorderDragOver(event, this.state.draggedGroupId)
+      return
+    }
     if (this.state.draggedRepositoryId === null) {
       return
     }
@@ -665,6 +785,23 @@ export class RepositoriesSidebar extends React.PureComponent<
 
   private onGroupDrop = (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault()
+
+    const { draggedGroupId, groupDropTarget } = this.state
+    if (draggedGroupId !== null) {
+      this.setState({ draggedGroupId: null, groupDropTarget: null })
+      if (groupDropTarget !== null) {
+        const index = getGroupDropIndex(
+          this.state.customGroups.map(g => g.id),
+          draggedGroupId,
+          groupDropTarget.groupId,
+          groupDropTarget.position
+        )
+        if (index !== null) {
+          moveCustomGroup(draggedGroupId, index)
+        }
+      }
+      return
+    }
 
     const repositoryId = this.state.draggedRepositoryId
     const groupId = event.currentTarget.dataset.groupId
@@ -867,6 +1004,13 @@ export class RepositoriesSidebar extends React.PureComponent<
     const isCollapsed =
       !isFiltering && this.state.collapsedGroupIds.has(section.id)
     const isDragOver = this.state.dragOverGroupId === section.id
+    const { draggedGroupId, groupDropTarget } = this.state
+    const dropPosition =
+      groupDropTarget?.groupId === section.id ? groupDropTarget.position : null
+    // Groups can be reordered by dragging their header, except while
+    // filtering (when some groups are hidden) and for "Other", which stays last.
+    const canReorder =
+      !section.isOther && !isFiltering && this.state.customGroups.length > 1
 
     const style: React.CSSProperties | undefined =
       section.color !== undefined
@@ -882,6 +1026,9 @@ export class RepositoriesSidebar extends React.PureComponent<
         data-group-id={section.id}
         className={classNames('repositories-sidebar-group', {
           'drag-over': isDragOver,
+          'drop-before': dropPosition === 'before',
+          'drop-after': dropPosition === 'after',
+          'dragging-group': draggedGroupId === section.id,
           colored: section.color !== undefined,
           collapsed: isCollapsed,
         })}
@@ -896,6 +1043,13 @@ export class RepositoriesSidebar extends React.PureComponent<
           role="button"
           tabIndex={0}
           aria-expanded={!isCollapsed}
+          aria-keyshortcuts={
+            canReorder ? 'Alt+ArrowUp Alt+ArrowDown' : undefined
+          }
+          title={canReorder ? 'Drag to reorder groups' : undefined}
+          draggable={canReorder}
+          onDragStart={canReorder ? this.onGroupHeaderDragStart : undefined}
+          onDragEnd={canReorder ? this.onGroupHeaderDragEnd : undefined}
           onClick={this.onToggleGroupCollapsed}
           onKeyDown={this.onGroupHeaderKeyDown}
           onContextMenu={this.onGroupHeaderContextMenu}

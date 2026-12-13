@@ -253,6 +253,7 @@
   .repositories-sidebar-group {
     margin: 2px var(--spacing-half);
     border-radius: var(--border-radius);
+    position: relative;
     border: 1px solid transparent;
     transition: background-color 0.12s ease, border-color 0.12s ease;
 
@@ -265,6 +266,32 @@
       border-color: var(--focus-color);
       border-style: dashed;
       background: var(--box-selected-background-color);
+    }
+
+    // Reordering groups: a line shows where the dragged group will land.
+    &.drop-before::before,
+    &.drop-after::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 2px;
+      border-radius: 1px;
+      background: var(--focus-color);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    &.drop-before::before {
+      top: -3px;
+    }
+
+    &.drop-after::after {
+      bottom: -3px;
+    }
+
+    &.dragging-group {
+      opacity: 0.5;
     }
   }
 

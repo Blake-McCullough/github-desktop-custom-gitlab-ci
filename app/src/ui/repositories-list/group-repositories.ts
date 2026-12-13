@@ -192,8 +192,8 @@ export interface ISidebarGroup {
 }
 
 /**
- * Group repositories the way the sidebar does: the user's groups in name
- * order (with their colors), then everything else under "Other". With more
+ * Group repositories the way the sidebar does: the user's groups in the
+ * sidebar's order (with their colors), then everything else under "Other". With more
  * than a handful of repositories, recently opened ones are listed first, as
  * in the default list.
  *
@@ -244,16 +244,17 @@ export function groupRepositoriesBySidebarGroups(
   const rank = (g: RepositoryListGroup) =>
     g.kind === 'recent' ? 0 : g.kind === 'custom' ? 1 : 2
 
+  // Custom groups follow the order of sidebarGroups, which is the order
+  // the sidebar shows them in.
+  const order = new Map(sidebarGroups.map((g, i) => [g.id, i]))
+  const position = (g: RepositoryListGroup) =>
+    g.kind === 'custom' ? order.get(g.id) ?? 0 : 0
+
   return Array.from(groups.values())
-    .sort((x, y) => {
-      const byRank = rank(x.group) - rank(y.group)
-      if (byRank !== 0) {
-        return byRank
-      }
-      return x.group.kind === 'custom' && y.group.kind === 'custom'
-        ? caseInsensitiveCompare(x.group.name, y.group.name)
-        : 0
-    })
+    .sort(
+      (x, y) =>
+        rank(x.group) - rank(y.group) || position(x.group) - position(y.group)
+    )
     .map(({ group, repos }) => ({
       identifier: group,
       items: toSortedListItems(

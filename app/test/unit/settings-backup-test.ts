@@ -77,6 +77,7 @@ describe('parseSettingsBackup', () => {
             { key: 'gitlab.com/acme/pay', name: 'pay', group: 'acme/platform' },
             { key: 5 },
           ],
+          customOrder: true,
         },
         shortcuts: {
           overrides: { 'show-quick-switcher': 'CmdOrCtrl+E', x: 1 },
@@ -92,6 +93,7 @@ describe('parseSettingsBackup', () => {
       { name: 'Personal', color: undefined, collapsed: false },
     ])
     assert.equal(backup.groups?.repositories.length, 1)
+    assert.equal(backup.groups?.customOrder, true)
     assert.deepEqual(backup.shortcuts?.overrides, {
       'show-quick-switcher': 'CmdOrCtrl+E',
     })

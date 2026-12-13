@@ -45,6 +45,8 @@ export interface IGroupsSection {
   readonly repositories: ReadonlyArray<
     IRepositoryRef & { readonly group: string }
   >
+  /** Whether the groups were in the user's own order rather than A–Z. */
+  readonly customOrder?: boolean
 }
 
 export interface INotificationsSection {
@@ -252,7 +254,11 @@ export function parseSettingsBackup(text: string): ISettingsBackup {
           : null
       })
       .filter(<T>(r: T | null): r is T => r !== null)
-    backup.groups = { groups, repositories }
+    backup.groups = {
+      groups,
+      repositories,
+      customOrder: raw.groups.customOrder === true,
+    }
   }
 
   if (isObject(raw.notifications)) {

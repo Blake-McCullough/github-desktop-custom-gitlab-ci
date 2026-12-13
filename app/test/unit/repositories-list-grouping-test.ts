@@ -177,7 +177,7 @@ describe('repository list grouping by sidebar groups', () => {
     [4, 'g-work'],
   ])
 
-  it('follows the sidebar: groups by name with colors, then Other', () => {
+  it('follows the sidebar: groups in its order with colors, then Other', () => {
     const grouped = groupRepositoriesBySidebarGroups(
       [...repos, new Repository('/c/loose', 5, null, false)],
       new Map(),
@@ -185,13 +185,23 @@ describe('repository list grouping by sidebar groups', () => {
       groups,
       assignments
     )
-    assert.deepEqual(
-      grouped.map(g =>
+    const names = (list: typeof grouped) =>
+      list.map(g =>
         g.identifier.kind === 'custom' ? g.identifier.name : g.identifier.kind
-      ),
-      ['apps', 'Work', 'other']
+      )
+    assert.deepEqual(names(grouped), ['Work', 'apps', 'other'])
+
+    // Reordering the sidebar's groups reorders the list.
+    const reordered = groupRepositoriesBySidebarGroups(
+      repos,
+      new Map(),
+      [],
+      [groups[1], groups[0], groups[2]],
+      assignments
     )
-    const work = grouped[1]
+    assert.deepEqual(names(reordered), ['apps', 'Work'])
+
+    const work = grouped[0]
     assert.equal(
       work.identifier.kind === 'custom' && work.identifier.color,
       '#ff0000'

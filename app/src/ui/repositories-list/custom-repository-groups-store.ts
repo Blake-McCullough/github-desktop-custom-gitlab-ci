@@ -75,6 +75,11 @@ interface IPersistedGroupsData {
   readonly groups: ReadonlyArray<ICustomRepositoryGroup>
   /** Maps a repository id (as a string) to the id of the group it belongs to */
   readonly repositoryGroups: { readonly [repositoryId: string]: string }
+  /**
+   * Whether the user has arranged the groups themselves. When true, the
+   * order of `groups` is the order shown; otherwise groups are shown A–Z.
+   */
+  readonly customOrder?: boolean
 }
 
 const GroupsStorageKey = 'repositories-sidebar/custom-groups'
@@ -122,9 +127,121 @@ function writeData(data: IPersistedGroupsData) {
   notifyChanged()
 }
 
-/** Get all user-defined groups, in the order they were created. */
+function byName(x: ICustomRepositoryGroup, y: ICustomRepositoryGroup) {
+  return x.name.localeCompare(y.name, undefined, { sensitivity: 'base' })
+}
+
+function displayOrder(
+  data: IPersistedGroupsData
+): ReadonlyArray<ICustomRepositoryGroup> {
+  return data.customOrder === true ? data.groups : [...data.groups].sort(byName)
+}
+
+/**
+ * Get all user-defined groups in the order the sidebar shows them: the
+ * user's own order once they've moved a group, otherwise A–Z.
+ */
 export function getCustomGroups(): ReadonlyArray<ICustomRepositoryGroup> {
-  return readData().groups
+  return displayOrder(readData())
+}
+
+/** Whether the user has arranged the groups in their own order. */
+export function hasCustomGroupOrder(): boolean {
+  return readData().customOrder === true
+}
+
+/**
+ * Move a group to `index` in the displayed order (clamped to the list).
+ * From then on, groups keep the user's order instead of A–Z.
+ */
+export function moveCustomGroup(groupId: string, index: number) {
+  const data = readData()
+  const groups = [...displayOrder(data)]
+  const from = groups.findIndex(g => g.id === groupId)
+  if (from === -1) {
+    return
+  }
+  const [group] = groups.splice(from, 1)
+  const to = Math.max(0, Math.min(index, groups.length))
+  groups.splice(to, 0, group)
+  writeData({ ...data, groups, customOrder: true })
+}
+
+export type GroupMove = 'up' | 'down' | 'top' | 'bottom'
+
+/** Move a group one step, or to either end, of the displayed order. */
+export function moveCustomGroupBy(groupId: string, move: GroupMove) {
+  const groups = getCustomGroups()
+  const index = groups.findIndex(g => g.id === groupId)
+  if (index === -1) {
+    return
+  }
+  const target =
+    move === 'up'
+      ? index - 1
+      : move === 'down'
+      ? index + 1
+      : move === 'top'
+      ? 0
+      : groups.length - 1
+  if (target !== index && target >= 0 && target < groups.length) {
+    moveCustomGroup(groupId, target)
+  }
+}
+
+/**
+ * Where a dragged group lands when dropped before or after `targetId`, as an
+ * index for `moveCustomGroup`. Dropping on the "Other" group puts it last.
+ * Returns null when the drop wouldn't move anything.
+ */
+export function getGroupDropIndex(
+  orderedIds: ReadonlyArray<string>,
+  draggedId: string,
+  targetId: string,
+  position: 'before' | 'after'
+): number | null {
+  const from = orderedIds.indexOf(draggedId)
+  if (from === -1 || draggedId === targetId) {
+    return null
+  }
+  const rest = orderedIds.filter(id => id !== draggedId)
+  let to: number
+  if (targetId === OtherGroupId) {
+    to = rest.length
+  } else {
+    const target = rest.indexOf(targetId)
+    if (target === -1) {
+      return null
+    }
+    to = position === 'before' ? target : target + 1
+  }
+  return to === from ? null : to
+}
+
+/** Go back to showing groups A–Z. */
+export function sortCustomGroupsByName() {
+  const data = readData()
+  writeData({
+    ...data,
+    groups: [...data.groups].sort(byName),
+    customOrder: false,
+  })
+}
+
+/**
+ * Put groups in the order of `names` (case-insensitive); groups not named
+ * keep their relative order after them. Used when importing settings.
+ */
+export function setCustomGroupOrderByName(names: ReadonlyArray<string>) {
+  const data = readData()
+  const rank = new Map(names.map((n, i) => [n.toLowerCase(), i]))
+  const current = displayOrder(data)
+  const groups = [...current].sort((x, y) => {
+    const rx = rank.get(x.name.toLowerCase()) ?? names.length
+    const ry = rank.get(y.name.toLowerCase()) ?? names.length
+    return rx - ry || current.indexOf(x) - current.indexOf(y)
+  })
+  writeData({ ...data, groups, customOrder: true })
 }
 
 /** Create a new, empty custom group with the given name. */
@@ -174,6 +291,7 @@ export function deleteCustomGroup(groupId: string) {
   }
 
   writeData({
+    ...data,
     groups: data.groups.filter(g => g.id !== groupId),
     repositoryGroups,
   })
