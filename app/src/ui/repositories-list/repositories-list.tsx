@@ -24,6 +24,7 @@ import { encodePathAsUrl } from '../../lib/path'
 import { TooltippedContent } from '../lib/tooltipped-content'
 import memoizeOne from 'memoize-one'
 import { KeyboardShortcut } from '../keyboard-shortcut/keyboard-shortcut'
+import { loadGitLabMenuLinks } from './gitlab-menu-links'
 import { generateRepositoryListContextMenu } from '../repositories-list/repository-list-item-context-menu'
 import { enableWorktreeSupport } from '../../lib/feature-flag'
 import { SectionFilterList } from '../lib/section-filter-list'
@@ -418,11 +419,18 @@ export class RepositoriesList extends React.Component<
     this.props.onSelectionChanged(item.repository)
   }
 
-  private onItemContextMenu = (
+  private onOpenInBrowser = (url: string) => {
+    this.props.dispatcher.openInBrowser(url)
+  }
+
+  private onItemContextMenu = async (
     item: IRepositoryListItem,
     event: React.MouseEvent<HTMLDivElement>
   ) => {
     event.preventDefault()
+
+    // Cached after the first lookup, so the menu still opens straight away.
+    const gitLabLinks = await loadGitLabMenuLinks(item.repository)
 
     const items = generateRepositoryListContextMenu({
       onRemoveRepository: this.props.onRemoveRepository,
@@ -438,6 +446,8 @@ export class RepositoriesList extends React.Component<
       onChangeRepositoryAlias: this.onChangeRepositoryAlias,
       onRemoveRepositoryAlias: this.onRemoveRepositoryAlias,
       onViewOnGitHub: this.props.onViewOnGitHub,
+      gitLabLinks,
+      onOpenInBrowser: this.onOpenInBrowser,
       onCreateWorktree: enableWorktreeSupport()
         ? this.onCreateWorktree
         : undefined,

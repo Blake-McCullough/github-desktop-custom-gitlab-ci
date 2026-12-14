@@ -15,6 +15,7 @@ import {
   ICustomRepositoryGroup,
   OtherGroupId,
 } from './custom-repository-groups-store'
+import { IGitLabLinks } from '../../lib/gitlab/gitlab-links'
 
 interface IRepositoryListItemContextMenuConfig {
   repository: Repositoryish
@@ -24,6 +25,12 @@ interface IRepositoryListItemContextMenuConfig {
   /** The signed-in accounts. */
   accounts: ReadonlyArray<Account>
   onViewOnGitHub: (repository: Repositoryish) => void
+  /**
+   * The repository's pages on GitLab. When set (with `onOpenInBrowser`), an
+   * "Open on GitLab" submenu takes the place of "View on GitHub".
+   */
+  gitLabLinks?: IGitLabLinks | null
+  onOpenInBrowser?: (url: string) => void
   onOpenInShell: (repository: Repositoryish) => void
   onShowRepository: (repository: Repositoryish) => void
   onOpenInExternalEditor: (repository: Repositoryish) => void
@@ -107,11 +114,7 @@ export const generateRepositoryListContextMenu = (
       action: () => writeClipboardText(repository.path),
     },
     { type: 'separator' },
-    {
-      label: 'View on GitHub',
-      action: () => config.onViewOnGitHub(repository),
-      enabled: github,
-    },
+    ...buildGitLabMenuItems(config, github),
     {
       label: openInShell,
       action: () => config.onOpenInShell(repository),
@@ -134,6 +137,54 @@ export const generateRepositoryListContextMenu = (
     },
   ]
 
+  return items
+}
+
+const buildGitLabMenuItems = (
+  config: IRepositoryListItemContextMenuConfig,
+  github: boolean
+): ReadonlyArray<IMenuItem> => {
+  const { gitLabLinks, onOpenInBrowser, repository } = config
+  const viewOnGitHub: IMenuItem = {
+    label: 'View on GitHub',
+    action: () => config.onViewOnGitHub(repository),
+    enabled: github,
+  }
+
+  if (
+    gitLabLinks === undefined ||
+    gitLabLinks === null ||
+    onOpenInBrowser === undefined
+  ) {
+    return [viewOnGitHub]
+  }
+
+  const submenu: Array<IMenuItem> = []
+  for (const section of gitLabLinks.sections) {
+    if (section.length === 0) {
+      continue
+    }
+    if (submenu.length > 0) {
+      submenu.push({ type: 'separator' })
+    }
+    for (const link of section) {
+      submenu.push({
+        label: link.label,
+        action: () => onOpenInBrowser(link.url),
+      })
+    }
+  }
+  submenu.push({ type: 'separator' })
+  submenu.push({
+    label: __DARWIN__ ? 'Copy GitLab Link' : 'Copy GitLab link',
+    action: () => writeClipboardText(gitLabLinks.project),
+  })
+
+  const items: Array<IMenuItem> = [{ label: 'Open on GitLab', submenu }]
+  // Keep "View on GitHub" for a repository that's on both.
+  if (github) {
+    items.push(viewOnGitHub)
+  }
   return items
 }
 

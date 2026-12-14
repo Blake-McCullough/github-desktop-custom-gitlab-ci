@@ -14,6 +14,7 @@ import { Repository, ILocalRepositoryState } from '../../models/repository'
 import { Account } from '../../models/account'
 import { Repositoryish } from './group-repositories'
 import { RepositoriesSidebarRow } from './repositories-sidebar-row'
+import { loadGitLabMenuLinks } from './gitlab-menu-links'
 import { generateRepositoryListContextMenu } from './repository-list-item-context-menu'
 import {
   GroupColorPalette,
@@ -493,11 +494,18 @@ export class RepositoriesSidebar extends React.PureComponent<
     return items
   }
 
-  private onItemContextMenu = (
+  private onOpenInBrowser = (url: string) => {
+    this.props.dispatcher.openInBrowser(url)
+  }
+
+  private onItemContextMenu = async (
     repository: Repositoryish,
     event: React.MouseEvent<HTMLDivElement>
   ) => {
     event.preventDefault()
+
+    // Cached after the first lookup, so the menu still opens straight away.
+    const gitLabLinks = await loadGitLabMenuLinks(repository)
 
     const currentGroupId =
       this.state.repositoryGroups.get(repository.id) ?? OtherGroupId
@@ -516,6 +524,8 @@ export class RepositoriesSidebar extends React.PureComponent<
       onChangeRepositoryAlias: this.onChangeRepositoryAlias,
       onRemoveRepositoryAlias: this.onRemoveRepositoryAlias,
       onViewOnGitHub: this.props.onViewOnGitHub,
+      gitLabLinks,
+      onOpenInBrowser: this.onOpenInBrowser,
       onCreateWorktree: enableWorktreeSupport()
         ? this.onCreateWorktree
         : undefined,

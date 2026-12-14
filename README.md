@@ -61,6 +61,11 @@ update window.
   **Move to bottom** (Alt+↑ / Alt+↓ with the header focused).
   **Sort groups A–Z** goes back to alphabetical. **Other** always stays last,
   and the **Current repository** list follows the same order.
+- **Open on GitLab**: right-click a repository (in the sidebar or the
+  **Current repository** list) to open its GitLab project, current branch,
+  latest pipeline, pipelines, merge requests, a new merge request for the
+  branch, or issues in your browser, or copy the project link. It shows for
+  any repository with a GitLab remote.
 - **Filter box** to find a repository quickly (Enter opens the first match).
 - Keyboard accessible; collapse or expand all groups from a group's
   right-click menu.
