@@ -175,6 +175,42 @@ listed.
 
 <p align="center"><img src="docs/screenshots/clone-from-gitlab.png" alt="Cloning from GitLab: projects grouped by GitLab group and subgroup" width="480" /></p>
 
+### Remote access from your phone
+
+Manage repositories from a phone on the same network: see their branches and
+changes, fetch, pull, push, commit, and switch or create branches.
+
+1. Open **Options → Remote access** and tick **Let paired phones manage
+   repositories over the network**. It's off until you turn it on.
+2. Choose **Pair a phone…** and scan the QR code with the phone's camera (or
+   open the address shown and type the 8-character code). The code works
+   once and expires after 5 minutes.
+3. The phone warns that the connection isn't private, because the HTTPS
+   certificate was made by your computer rather than a public authority.
+   Continue past it (usually under **Advanced** or **Show details**). The
+   connection is still encrypted, and Options shows the certificate's
+   fingerprint if you want to compare it.
+4. Name the phone and tap **Pair**. Use your browser's **Add to Home Screen**
+   to open it like an app.
+
+How it stays safe:
+
+- Only devices on private networks can connect: home and office Wi-Fi, and
+  private-network apps such as Tailscale. Don't forward the port to the
+  internet; to use it away from home, put the computer and phone on Tailscale
+  (or similar) instead.
+- Each phone gets its own key, and only a hash of it is stored. Phones are
+  listed in Options with when they were last used, and **Remove** stops one
+  working immediately. **Unpair this phone** on the phone forgets it there.
+- The phone can only ask for the actions above, never run commands, and your
+  GitHub and GitLab tokens never leave the computer.
+- **Ask on this computer before a phone changes something** shows a prompt on
+  the computer for force pushes (the default), for every change, or never.
+- Pushing when the branch is behind asks you to pull first. When it has
+  diverged you choose between pulling and a force push (with lease), which
+  asks again before it happens.
+- The port (47400 by default) can be changed in Options.
+
 ### Settings backup
 
 **File → Export settings** saves this app's settings to a file:
