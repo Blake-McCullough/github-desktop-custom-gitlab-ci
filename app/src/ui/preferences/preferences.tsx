@@ -18,6 +18,7 @@ import {
   setUseSystemMenuBar,
 } from '../../lib/linux-menu-bar'
 import { Shortcuts } from './shortcuts'
+import { RemoteAccess } from './remote-access'
 import { ShortcutOverrides } from '../../models/shortcuts'
 import {
   getQuickSwitcherRepositoriesOnly,
@@ -555,6 +556,10 @@ export class Preferences extends React.Component<
               <Octicon className="icon" symbol={octicons.commandPalette} />
               Shortcuts
             </span>
+            <span id={this.getTabId(PreferencesTab.RemoteAccess)}>
+              <Octicon className="icon" symbol={octicons.deviceMobile} />
+              Remote access
+            </span>
           </TabBar>
 
           {this.renderActiveTab()}
@@ -602,6 +607,9 @@ export class Preferences extends React.Component<
         break
       case PreferencesTab.Shortcuts:
         suffix = 'shortcuts'
+        break
+      case PreferencesTab.RemoteAccess:
+        suffix = 'remote-access'
         break
       default:
         return assertNever(tab, `Unknown tab type: ${tab}`)
@@ -935,6 +943,9 @@ export class Preferences extends React.Component<
             }
           />
         )
+        break
+      case PreferencesTab.RemoteAccess:
+        View = <RemoteAccess />
         break
       default:
         return assertNever(index, `Unknown tab index: ${index}`)

@@ -1,5 +1,6 @@
 import '../lib/logging/renderer/install'
 
+import { RemoteApi } from './remote-access/remote-api'
 import * as React from 'react'
 import * as ReactDOM from 'react-dom'
 import * as Path from 'path'
@@ -364,6 +365,13 @@ initializeRendererNotificationHandler(notificationsStore)
 
 // The trampoline UI helper needs a reference to the dispatcher before it's used
 trampolineUIHelper.setDispatcher(dispatcher)
+
+// Requests from phones paired in Options → Remote access.
+const remoteApi = new RemoteApi(appStore, dispatcher)
+ipcRenderer.on('remote-access-request', async (_, request) => {
+  const response = await remoteApi.handle(request)
+  ipcRenderer.send('remote-access-response', request.id, response)
+})
 
 ipcRenderer.on('focus', () => {
   const { selectedState } = appStore.getState()

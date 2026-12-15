@@ -224,6 +224,26 @@ export const setIgnoreMenuShortcuts = sendProxy('set-ignore-menu-shortcuts', 1)
 /** Versions, platform and recent log lines for Copy debug info. */
 export const getDebugInfo = invokeProxy('get-debug-info', 0)
 
+/** Remote access (Options → Remote access) */
+export const getRemoteAccessState = invokeProxy('remote-access-get-state', 0)
+export const updateRemoteAccessSettings = invokeProxy(
+  'remote-access-update-settings',
+  1
+)
+export const startRemoteAccessPairing = invokeProxy(
+  'remote-access-start-pairing',
+  0
+)
+export const cancelRemoteAccessPairing = invokeProxy(
+  'remote-access-cancel-pairing',
+  0
+)
+export const revokeRemoteAccessDevice = invokeProxy(
+  'remote-access-revoke-device',
+  1
+)
+export const confirmRemoteAccessAction = invokeProxy('remote-access-confirm', 1)
+
 /** The menu items whose shortcuts can be changed in Preferences. */
 export const getMenuShortcuts = invokeProxy('get-menu-shortcuts', 0)
 

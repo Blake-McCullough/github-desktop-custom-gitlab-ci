@@ -432,3 +432,136 @@
     }
   }
 }
+
+.remote-access {
+  .remote-error {
+    color: var(--error-color);
+  }
+
+  .remote-running {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-half);
+    color: var(--text-secondary-color);
+    word-break: break-all;
+  }
+
+  .remote-dot {
+    flex: 0 0 auto;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--status-success-color, #1a7f37);
+  }
+
+  .remote-pair {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing);
+    margin-bottom: var(--spacing);
+
+    .octicon {
+      margin-right: var(--spacing-half);
+    }
+  }
+
+  .remote-paired {
+    margin: 0;
+    color: var(--status-success-color, #1a7f37);
+  }
+
+  .remote-pairing {
+    display: flex;
+    gap: var(--spacing-double);
+    align-items: flex-start;
+    margin-bottom: var(--spacing);
+    padding: var(--spacing);
+    border: var(--base-border);
+    border-radius: var(--border-radius);
+    background: var(--box-alt-background-color);
+
+    .qr-code {
+      flex: 0 0 auto;
+      border-radius: 4px;
+    }
+
+    ol {
+      margin: 0 0 var(--spacing);
+      padding-left: 18px;
+
+      li {
+        margin-bottom: var(--spacing-half);
+      }
+    }
+
+    p {
+      margin: 0 0 var(--spacing);
+    }
+
+    code {
+      word-break: break-all;
+    }
+  }
+
+  .remote-code {
+    font-family: var(--font-family-monospace);
+    font-size: var(--font-size-md);
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+  }
+
+  .remote-expires {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing);
+    color: var(--text-secondary-color);
+  }
+
+  .remote-empty {
+    color: var(--text-secondary-color);
+  }
+
+  .remote-devices {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border: var(--base-border);
+    border-radius: var(--border-radius);
+
+    li {
+      display: flex;
+      align-items: center;
+      gap: var(--spacing);
+      padding: var(--spacing-half) var(--spacing);
+
+      & + li {
+        border-top: var(--base-border);
+      }
+    }
+  }
+
+  .remote-device-text {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .remote-device-name {
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .remote-device-meta {
+    color: var(--text-secondary-color);
+    font-size: var(--font-size-sm);
+  }
+
+  .remote-port {
+    max-width: 120px;
+    margin-top: var(--spacing);
+  }
+
+  .remote-fingerprint code {
+    word-break: break-all;
+  }
+}

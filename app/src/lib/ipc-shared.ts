@@ -26,6 +26,14 @@ import { NotificationCallback } from 'desktop-notifications'
 import { DesktopAliveEvent } from './stores/alive-store'
 import { CLIAction } from './cli-action'
 import { IPipelineWindowRequest } from './pipeline-window-shared'
+import {
+  IPairingInfo,
+  IRemoteAccessSettingsUpdate,
+  IRemoteAccessState,
+  IRemoteConfirmation,
+  IRemoteRequest,
+  IRemoteResponse,
+} from './remote-access/shared'
 
 /**
  * Defines the simplex IPC channel names we use from the renderer
@@ -36,6 +44,12 @@ import { IPipelineWindowRequest } from './pipeline-window-shared'
 export type RequestChannels = {
   /** Main → renderer: progress of downloading/installing a custom update. */
   'custom-update-progress': (progress: CustomUpdateProgress) => void
+  /** Main → renderer: a paired phone's API request to carry out. */
+  'remote-access-request': (request: IRemoteRequest) => void
+  /** Renderer → main: the answer to a `remote-access-request`. */
+  'remote-access-response': (id: string, response: IRemoteResponse) => void
+  /** Main → renderer: remote access settings or devices changed. */
+  'remote-access-state-changed': (state: IRemoteAccessState) => void
   /** Open (or focus) the window showing a GitLab pipeline. */
   /** Pause menu shortcuts while Preferences records a new shortcut. */
   'set-ignore-menu-shortcuts': (ignore: boolean) => void
@@ -131,6 +145,17 @@ export type RequestResponseChannels = {
   ) => Promise<string | null>
   /** Versions, platform and recent log lines for Copy debug info. */
   'get-debug-info': () => Promise<IMainProcessDebugInfo>
+  'remote-access-get-state': () => Promise<IRemoteAccessState>
+  'remote-access-update-settings': (
+    changes: IRemoteAccessSettingsUpdate
+  ) => Promise<IRemoteAccessState>
+  'remote-access-start-pairing': () => Promise<IPairingInfo>
+  'remote-access-cancel-pairing': () => Promise<void>
+  'remote-access-revoke-device': (id: string) => Promise<IRemoteAccessState>
+  /** Ask on the computer (if the settings say to) before a phone acts. */
+  'remote-access-confirm': (
+    confirmation: IRemoteConfirmation
+  ) => Promise<boolean>
   /** The menu items whose shortcuts can be changed, with their defaults. */
   'get-menu-shortcuts': () => Promise<ReadonlyArray<IMenuShortcut>>
   /** Download and install a custom build release, then restart. */

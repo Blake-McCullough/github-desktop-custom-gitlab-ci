@@ -655,6 +655,16 @@ export class AppWindow {
   /**
    * Method to show the open dialog and return the first file path it returns.
    */
+  /** Show a message box attached to the window; resolves with the button. */
+  public async showMessageBox(options: Electron.MessageBoxOptions) {
+    if (this.window.isMinimized()) {
+      this.window.restore()
+    }
+    this.window.show()
+    const { response } = await dialog.showMessageBox(this.window, options)
+    return response
+  }
+
   public async showOpenDialog(options: Electron.OpenDialogOptions) {
     const { filePaths } = await dialog.showOpenDialog(this.window, options)
     return filePaths.length > 0 ? filePaths[0] : null

@@ -11,4 +11,5 @@ export enum PreferencesTab {
   GitLab,
   TagColors,
   Shortcuts,
+  RemoteAccess,
 }

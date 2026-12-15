@@ -18,6 +18,7 @@ import * as Fs from 'fs'
 import { AppWindow } from './app-window'
 import { checkForCustomUpdate, installCustomUpdate } from './custom-updater'
 import { getMainProcessDebugInfo } from './debug-info'
+import { installRemoteAccess } from './remote-access'
 import { showPipelineWindow } from './pipeline-window'
 import { parsePipelineWindowRequest } from '../lib/pipeline-window-shared'
 import {
@@ -366,6 +367,7 @@ app.on('ready', () => {
   possibleProtocols.forEach(protocol => setAsDefaultProtocolClient(protocol))
 
   createWindow()
+  installRemoteAccess(() => mainWindow)
 
   const orderedWebRequest = new OrderedWebRequest(
     session.defaultSession.webRequest
