@@ -103,6 +103,9 @@
       'M11.93 8.5a4.002 4.002 0 0 1-7.86 0H.75a.75.75 0 0 1 0-1.5h3.32a4.002 4.002 0 0 1 7.86 0h3.32a.75.75 0 0 1 0 1.5Zm-1.43-.75a2.5 2.5 0 1 0-5 0 2.5 2.5 0 0 0 5 0Z',
     repo: 'M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 1 1-1.072 1.05A2.495 2.495 0 0 1 2 11.5Zm10.5-1h-8a1 1 0 0 0-1 1v6.708A2.486 2.486 0 0 1 4.5 9h8ZM5 12.25a.25.25 0 0 1 .25-.25h3.5a.25.25 0 0 1 .25.25v3.25a.25.25 0 0 1-.4.2l-1.45-1.087a.249.249 0 0 0-.3 0L5.4 15.7a.25.25 0 0 1-.4-.2Z',
     plus: 'M7.75 2a.75.75 0 0 1 .75.75V7h4.25a.75.75 0 0 1 0 1.5H8.5v4.25a.75.75 0 0 1-1.5 0V8.5H2.75a.75.75 0 0 1 0-1.5H7V2.75A.75.75 0 0 1 7.75 2Z',
+    play: 'M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Zm4.879-2.773 4.264 2.559a.25.25 0 0 1 0 .428l-4.264 2.559A.25.25 0 0 1 6 10.559V5.442a.25.25 0 0 1 .379-.215Z',
+    rocket:
+      'M14.064 0h.186C15.216 0 16 .784 16 1.75v.186a8.752 8.752 0 0 1-2.564 6.186l-.458.459c-.314.314-.641.616-.979.904v3.207c0 .608-.315 1.172-.833 1.49l-2.774 1.707a.749.749 0 0 1-1.11-.418l-.954-3.102a1.214 1.214 0 0 1-.145-.125L3.754 9.816a1.218 1.218 0 0 1-.124-.145L.528 8.717a.749.749 0 0 1-.418-1.11l1.71-2.774A1.748 1.748 0 0 1 3.31 4h3.204c.288-.338.59-.665.904-.979l.459-.458A8.749 8.749 0 0 1 14.064 0ZM8.938 3.623h-.002l-.458.458c-.76.76-1.437 1.598-2.02 2.5l-1.5 2.317 2.143 2.143 2.317-1.5c.902-.583 1.74-1.26 2.499-2.02l.459-.458a7.25 7.25 0 0 0 2.123-5.127V1.75a.25.25 0 0 0-.25-.25h-.186a7.249 7.249 0 0 0-5.125 2.123ZM3.56 14.56c-.732.732-2.334 1.045-3.005 1.148a.234.234 0 0 1-.201-.064.234.234 0 0 1-.064-.201c.103-.671.416-2.273 1.15-3.003a1.502 1.502 0 1 1 2.12 2.12Zm6.94-3.935c-.088.06-.177.118-.266.175l-2.35 1.521.548 1.783 1.949-1.2a.25.25 0 0 0 .119-.213ZM3.678 8.116 5.2 5.766c.058-.09.117-.178.176-.266H3.309a.25.25 0 0 0-.213.119l-1.2 1.95ZM12 5a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z',
     alert:
       'M6.457 1.047c.659-1.234 2.427-1.234 3.086 0l6.082 11.378A1.75 1.75 0 0 1 14.082 15H1.918a1.75 1.75 0 0 1-1.543-2.575Zm1.763.707a.25.25 0 0 0-.44 0L1.698 13.132a.25.25 0 0 0 .22.368h12.164a.25.25 0 0 0 .22-.368Zm.53 3.996v2.5a.75.75 0 0 1-1.5 0v-2.5a.75.75 0 0 1 1.5 0ZM9 11a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z',
   }
@@ -498,7 +501,7 @@
       h(
         'div',
         {
-          class: 'sheet',
+          class: 'sheet' + (sheet.full ? ' full' : ''),
           role: 'dialog',
           'aria-modal': 'true',
           'aria-label': sheet.title,
@@ -877,6 +880,9 @@
     if (r.ahead) badges.push(badge('ahead', String(r.ahead), 'up'))
     if (r.behind) badges.push(badge('behind', String(r.behind), 'down'))
     if (r.changedFiles) badges.push(badge('changes', String(r.changedFiles)))
+    if (r.pipelineStatus) {
+      badges.push(h('span', { class: 'pipeline-dot ' + statusKind(r.pipelineStatus), title: 'Pipeline ' + statusLabel(r.pipelineStatus), 'aria-label': 'Pipeline ' + statusLabel(r.pipelineStatus) }))
+    }
     return h(
       'a',
       { class: 'repo-row' + (r.missing ? ' missing' : ''), href: '#/repo/' + r.id },
@@ -953,6 +959,7 @@
         actions
       ),
       warning,
+      renderPipeline(repo),
       renderChanges(repo),
       renderCommits(repo),
       renderFooter()
@@ -1032,6 +1039,207 @@
       list,
       form
     )
+  }
+
+  // ----- pipelines -----------------------------------------------------
+
+  var StatusLabels = {
+    success: 'Passed',
+    failed: 'Failed',
+    running: 'Running',
+    pending: 'Pending',
+    created: 'Created',
+    preparing: 'Preparing',
+    waiting_for_resource: 'Waiting',
+    scheduled: 'Scheduled',
+    manual: 'Manual',
+    canceled: 'Cancelled',
+    skipped: 'Skipped',
+  }
+
+  function statusLabel(status) {
+    return StatusLabels[status] || status
+  }
+
+  /** Colour group for a GitLab status. */
+  function statusKind(status) {
+    switch (status) {
+      case 'success':
+        return 'success'
+      case 'failed':
+        return 'failed'
+      case 'running':
+        return 'running'
+      case 'pending':
+      case 'created':
+      case 'preparing':
+      case 'waiting_for_resource':
+      case 'scheduled':
+        return 'pending'
+      default:
+        return 'neutral'
+    }
+  }
+
+  var ActionLabels = { play: 'Run', retry: 'Retry', cancel: 'Cancel job' }
+
+  function setPipeline(pipeline) {
+    if (state.repo) {
+      state.repo.pipeline = pipeline
+    }
+  }
+
+  function refreshPipeline() {
+    if (state.busy) return
+    state.busy = 'pipeline'
+    render()
+    api('GET', '/repos/' + state.repo.id + '/pipeline')
+      .then(function (data) {
+        setPipeline(data.pipeline)
+      })
+      .catch(showError)
+      .then(function () {
+        state.busy = null
+        render()
+      })
+  }
+
+  function runJob(job, action) {
+    closeSheet()
+    act('job', 'POST', '/repos/' + state.repo.id + '/jobs/' + job.id + '/' + action)
+      .then(function (data) {
+        if (data && data.pipeline) {
+          setPipeline(data.pipeline)
+          render()
+        }
+      })
+      .catch(showError)
+  }
+
+  function retryPipeline() {
+    act('job', 'POST', '/repos/' + state.repo.id + '/pipeline/retry')
+      .then(function (data) {
+        if (data && data.pipeline) {
+          setPipeline(data.pipeline)
+          render()
+        }
+      })
+      .catch(showError)
+  }
+
+  function openJob(job) {
+    openSheet({
+      title: job.name,
+      render: function () {
+        return [
+          h('p', { class: 'sheet-text' },
+            h('span', { class: 'status-pill ' + statusKind(job.status), text: statusLabel(job.status) }),
+            job.stage ? ' \u00b7 stage ' + job.stage : null),
+          h('div', { class: 'sheet-actions' },
+            job.actions.map(function (action) {
+              return h('button', {
+                class: 'btn' + (action === 'cancel' ? ' danger' : ' primary'),
+                onclick: function () { runJob(job, action) },
+              }, icon(action === 'cancel' ? 'alert' : action === 'play' ? 'play' : 'sync'), ActionLabels[action] || action)
+            }),
+            h('button', { class: 'btn', onclick: function () { openLog(job) } }, 'View log'),
+            h('button', { class: 'btn', text: 'Close', onclick: closeSheet })
+          ),
+        ]
+      },
+    })
+  }
+
+  function openLog(job) {
+    var text = null
+    var error = null
+    var truncated = false
+    var sheet = {
+      title: job.name + ' log',
+      full: true,
+      render: function () {
+        var pre = h('pre', { class: 'log' }, error ? '' : text === null ? 'Loading\u2026' : text || '(The log is empty.)')
+        if (text !== null) {
+          requestAnimationFrame(function () { pre.scrollTop = pre.scrollHeight })
+        }
+        return [
+          error ? h('p', { class: 'error-text', text: error }) : null,
+          truncated ? h('p', { class: 'muted small', text: 'Showing the end of a long log.' }) : null,
+          pre,
+          h('div', { class: 'sheet-actions row' },
+            h('button', { class: 'btn', onclick: load }, icon('sync'), 'Refresh'),
+            h('button', { class: 'btn', text: 'Close', onclick: closeSheet })
+          ),
+        ]
+      },
+    }
+    function load() {
+      api('GET', '/repos/' + state.repo.id + '/jobs/' + job.id + '/log')
+        .then(function (data) {
+          text = data.text
+          truncated = data.truncated
+          error = null
+        })
+        .catch(function (e) {
+          error = e.message
+        })
+        .then(function () {
+          if (state.sheet === sheet) render()
+        })
+    }
+    openSheet(sheet)
+    load()
+  }
+
+  function renderPipeline(repo) {
+    var p = repo.pipeline
+    if (!p) return null
+    var head = h('div', { class: 'card-title-row' },
+      h('h2', { class: 'card-title' }, icon('rocket'), ' Pipeline', p.id ? h('span', { class: 'muted', text: ' #' + p.id }) : null),
+      h('button', { class: 'icon-btn small', 'aria-label': 'Refresh pipeline', disabled: !!state.busy, onclick: refreshPipeline }, icon('sync'))
+    )
+
+    var body
+    if (!p.status) {
+      body = h('p', { class: 'muted', text: p.awaiting ? 'Waiting for GitLab to start a pipeline for the latest push\u2026' : p.error ? p.error : repo.upstream ? 'No pipeline for the latest pushed commit.' : 'Push the branch to run its pipeline.' })
+    } else {
+      // Jobs grouped by stage, in order.
+      var stages = []
+      var byStage = {}
+      p.jobs.forEach(function (job) {
+        var stage = job.stage || 'jobs'
+        if (!byStage[stage]) {
+          byStage[stage] = []
+          stages.push(stage)
+        }
+        byStage[stage].push(job)
+      })
+      var failedCount = p.jobs.filter(function (j) { return j.status === 'failed' }).length
+      body = [
+        h('p', { class: 'pipeline-summary' },
+          h('span', { class: 'status-pill ' + statusKind(p.status), text: statusLabel(p.status) }),
+          p.sha ? h('code', { text: p.sha.substring(0, 8) }) : null,
+          p.jobs.length ? h('span', { class: 'muted', text: plural(p.jobs.length, 'job') }) : null
+        ),
+        stages.map(function (stage) {
+          return h('div', { class: 'stage' },
+            h('div', { class: 'list-heading', text: stage }),
+            byStage[stage].map(function (job) {
+              return h('button', { class: 'job-row', onclick: function () { openJob(job) } },
+                h('span', { class: 'pipeline-dot ' + statusKind(job.status) }),
+                h('span', { class: 'job-name', text: job.name }),
+                h('span', { class: 'job-status', text: statusLabel(job.status) }),
+                job.actions.indexOf('play') !== -1 ? h('span', { class: 'tag', text: 'Run' }) : null
+              )
+            })
+          )
+        }),
+        failedCount && p.id
+          ? h('button', { class: 'btn wide', disabled: !!state.busy, onclick: retryPipeline }, icon('sync'), 'Retry ' + plural(failedCount, 'failed job'))
+          : null,
+      ]
+    }
+    return h('section', { class: 'card' }, head, body)
   }
 
   function renderCommits(repo) {

@@ -198,6 +198,8 @@ class GitLabPipelineStatusStore {
     { readonly result: Promise<boolean>; readonly expiresAt: number }
   >()
   private readonly inFlightRepositoryIds = new Set<number>()
+  /** The refresh running for each repository, so forced ones can wait. */
+  private readonly inFlightRefreshes = new Map<number, Promise<void>>()
 
   private readonly commitCache = new Map<string, ICommitCacheEntry>()
   private readonly pendingCommitKeys = new Set<string>()
@@ -488,6 +490,35 @@ class GitLabPipelineStatusStore {
   }
 
   private async refreshRepository(
+    repository: Repository,
+    force: boolean
+  ): Promise<void> {
+    const running = this.inFlightRefreshes.get(repository.id)
+    if (running !== undefined) {
+      if (!force) {
+        return
+      }
+      // A forced refresh (e.g. right after running or retrying a job) must
+      // see GitLab's state from after the action, so wait for the refresh
+      // already under way and then fetch again.
+      await running
+      if (this.inFlightRefreshes.has(repository.id)) {
+        return this.refreshRepository(repository, force)
+      }
+    }
+
+    const refresh = this.refreshRepositoryNow(repository, force)
+    this.inFlightRefreshes.set(repository.id, refresh)
+    try {
+      await refresh
+    } finally {
+      if (this.inFlightRefreshes.get(repository.id) === refresh) {
+        this.inFlightRefreshes.delete(repository.id)
+      }
+    }
+  }
+
+  private async refreshRepositoryNow(
     repository: Repository,
     force: boolean
   ): Promise<void> {

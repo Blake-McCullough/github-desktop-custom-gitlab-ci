@@ -18,6 +18,19 @@ import {
   getCustomGroups,
   getRepositoryGroupAssignments,
 } from '../repositories-list/custom-repository-groups-store'
+import { gitLabPipelineStatusStore } from '../../lib/stores/gitlab-pipeline-status-store'
+import { getGitLabToken } from '../../lib/gitlab/gitlab-token'
+import {
+  fetchJobLog,
+  getJobActionsForStatus,
+  JobAction,
+  runJobAction,
+  runPipelineAction,
+} from '../../lib/gitlab/pipeline-details'
+import { logToText, parseJobLog } from '../../lib/gitlab/job-log'
+
+/** The phone gets at most this much of a job log: the end, where failures are. */
+const MaxLogChars = 200 * 1024
 
 /** A failure the phone should show as is. */
 class ApiError extends Error {
@@ -65,11 +78,11 @@ function bodyOf(request: IRemoteRequest): Record<string, unknown> {
  */
 export class RemoteApi {
   private readonly busy = new Set<number>()
-  protected readonly routes: Array<Route> = []
+  private readonly routes: Array<Route> = []
 
   public constructor(
-    protected readonly appStore: AppStore,
-    protected readonly dispatcher: Dispatcher
+    private readonly appStore: AppStore,
+    private readonly dispatcher: Dispatcher
   ) {
     this.route('GET', /^\/repos$/, () => this.listRepositories())
     this.route('GET', /^\/repos\/(\d+)$/, (_, [id]) =>
@@ -92,9 +105,23 @@ export class RemoteApi {
     this.route('POST', /^\/repos\/(\d+)\/commit$/, (r, [id]) =>
       this.commit(r, id)
     )
+    this.route('GET', /^\/repos\/(\d+)\/pipeline$/, (_, [id]) =>
+      this.getPipeline(id)
+    )
+    this.route('POST', /^\/repos\/(\d+)\/pipeline\/retry$/, (r, [id]) =>
+      this.retryPipeline(r, id)
+    )
+    this.route('GET', /^\/repos\/(\d+)\/jobs\/(\d+)\/log$/, (_, [id, job]) =>
+      this.getJobLog(id, job)
+    )
+    this.route(
+      'POST',
+      /^\/repos\/(\d+)\/jobs\/(\d+)\/(play|retry|cancel)$/,
+      (r, [id, job, action]) => this.runJob(r, id, job, action as JobAction)
+    )
   }
 
-  protected route(method: Route['method'], pattern: RegExp, run: Route['run']) {
+  private route(method: Route['method'], pattern: RegExp, run: Route['run']) {
     this.routes.push({ method, pattern, run })
   }
 
@@ -121,7 +148,7 @@ export class RemoteApi {
 
   // ----- helpers -------------------------------------------------------
 
-  protected getRepository(id: string): Repository {
+  private getRepository(id: string): Repository {
     const repository = this.appStore
       .getState()
       .repositories.find(
@@ -148,7 +175,7 @@ export class RemoteApi {
   }
 
   /** Ask on the computer first, when Options → Remote access says to. */
-  protected async confirm(
+  private async confirm(
     request: IRemoteRequest,
     action: string,
     risky: boolean
@@ -169,7 +196,7 @@ export class RemoteApi {
    * collect any errors the app reports while it runs (the app shows them
    * too), so the phone can show them.
    */
-  protected async runAction(
+  private async runAction(
     repository: Repository,
     action: () => Promise<unknown>
   ): Promise<void> {
@@ -263,14 +290,13 @@ export class RemoteApi {
     })
   }
 
-  /** Extra per-repository fields; pipelines add theirs here. */
-  protected getRepositoryExtras(
-    _repository: Repository
-  ): Record<string, unknown> {
-    return {}
+  /** The pipeline status shown next to a repository in the list. */
+  private getRepositoryExtras(repository: Repository) {
+    const state = gitLabPipelineStatusStore.getStatuses().get(repository.id)
+    return { pipelineStatus: state?.pipeline?.status ?? null }
   }
 
-  protected async describeRepository(repository: Repository) {
+  private async describeRepository(repository: Repository) {
     const status = await this.getStatusOrFail(repository)
     const commits = await getCommits(repository, 'HEAD', 5).catch(() => [])
     const files = status.workingDirectory.files.map(f => ({
@@ -304,11 +330,178 @@ export class RemoteApi {
     }
   }
 
-  /** Extra detail fields; pipelines add theirs here. */
-  protected async getRepositoryDetailExtras(
-    _repository: Repository
-  ): Promise<Record<string, unknown>> {
-    return {}
+  private async getRepositoryDetailExtras(repository: Repository) {
+    return { pipeline: await this.describePipeline(repository) }
+  }
+
+  // ----- pipelines -----------------------------------------------------
+
+  /**
+   * The pipeline for the branch's latest pushed commit, as the sidebar
+   * shows it, or null when the repository isn't on GitLab.
+   */
+  private async describePipeline(repository: Repository) {
+    const project = await gitLabPipelineStatusStore
+      .getGitLabProject(repository)
+      .catch(() => null)
+    if (project === null) {
+      return null
+    }
+    const state = gitLabPipelineStatusStore.getStatuses().get(repository.id)
+    const pipeline = state?.pipeline ?? null
+    return {
+      awaiting: state?.awaitingPipeline ?? false,
+      error: state?.error ?? null,
+      fetchedAt: state?.fetchedAt ?? null,
+      id: pipeline?.id ?? null,
+      sha: pipeline?.sha ?? null,
+      status: pipeline?.status ?? null,
+      webUrl: pipeline?.webUrl ?? null,
+      jobs: (pipeline?.jobs ?? []).map(job => ({
+        id: job.id,
+        name: job.name,
+        stage: job.stage ?? null,
+        status: job.status,
+        actions: getJobActionsForStatus(job.status),
+      })),
+    }
+  }
+
+  private async getProjectAndToken(repository: Repository) {
+    const project = await gitLabPipelineStatusStore.getGitLabProject(repository)
+    if (project === null) {
+      throw new ApiError(409, "This repository isn't a GitLab project.")
+    }
+    const token = await getGitLabToken(project.webBaseUrl)
+    if (token === null) {
+      throw new ApiError(
+        409,
+        `No GitLab token is set for ${project.hostname}. Add one on the computer in Options → GitLab.`
+      )
+    }
+    return { project, token }
+  }
+
+  /** Only act on jobs from the pipeline the phone is looking at. */
+  private getLatestJob(repository: Repository, jobId: number) {
+    const state = gitLabPipelineStatusStore.getStatuses().get(repository.id)
+    const job = state?.pipeline?.jobs.find(j => j.id === jobId)
+    if (job === undefined) {
+      gitLabPipelineStatusStore.refresh([repository], { force: true })
+      throw new ApiError(
+        409,
+        "That job isn't in the latest pipeline any more. Refresh and try again."
+      )
+    }
+    return job
+  }
+
+  private async getPipeline(id: string) {
+    const repository = this.getRepository(id)
+    await gitLabPipelineStatusStore.refresh([repository], { force: true })
+    return ok({ pipeline: await this.describePipeline(repository) })
+  }
+
+  private async retryPipeline(request: IRemoteRequest, id: string) {
+    const repository = this.getRepository(id)
+    const state = gitLabPipelineStatusStore.getStatuses().get(repository.id)
+    const pipelineId = state?.pipeline?.id
+    if (pipelineId === undefined) {
+      throw new ApiError(409, 'There is no pipeline to retry.')
+    }
+    const { project, token } = await this.getProjectAndToken(repository)
+    await this.confirm(
+      request,
+      `retry the failed jobs of pipeline #${pipelineId} in ${
+        repository.alias ?? repository.name
+      }`,
+      false
+    )
+    await runPipelineAction(project, pipelineId, 'retry', token).catch(e => {
+      throw new ApiError(409, e instanceof Error ? e.message : String(e))
+    })
+    await gitLabPipelineStatusStore.refresh([repository], { force: true })
+    return ok({
+      message: 'Retrying the failed jobs.',
+      pipeline: await this.describePipeline(repository),
+    })
+  }
+
+  private async runJob(
+    request: IRemoteRequest,
+    id: string,
+    jobIdText: string,
+    action: JobAction
+  ) {
+    const repository = this.getRepository(id)
+    const jobId = Number(jobIdText)
+    const job = this.getLatestJob(repository, jobId)
+    if (!getJobActionsForStatus(job.status).includes(action)) {
+      throw new ApiError(
+        409,
+        `${job.name} can't be ${
+          action === 'play'
+            ? 'run'
+            : action === 'retry'
+            ? 'retried'
+            : 'cancelled'
+        } right now.`
+      )
+    }
+    const verb = action === 'play' ? 'run' : action
+    await this.confirm(
+      request,
+      `${verb} the job ${job.name} in ${repository.alias ?? repository.name}`,
+      false
+    )
+
+    try {
+      if (action === 'play') {
+        // Same path as the sidebar's Run button, with its checks that the
+        // job belongs to the latest pushed commit.
+        await gitLabPipelineStatusStore.playJob(repository, jobId)
+      } else {
+        const { project, token } = await this.getProjectAndToken(repository)
+        await runJobAction(project, jobId, action, token)
+        await gitLabPipelineStatusStore.refresh([repository], { force: true })
+      }
+    } catch (e) {
+      if (e instanceof ApiError) {
+        throw e
+      }
+      throw new ApiError(409, e instanceof Error ? e.message : String(e))
+    }
+
+    const done =
+      action === 'play'
+        ? `Started ${job.name}.`
+        : action === 'retry'
+        ? `Retrying ${job.name}.`
+        : `Cancelled ${job.name}.`
+    return ok({
+      message: done,
+      pipeline: await this.describePipeline(repository),
+    })
+  }
+
+  private async getJobLog(id: string, jobIdText: string) {
+    const repository = this.getRepository(id)
+    const jobId = Number(jobIdText)
+    const job = this.getLatestJob(repository, jobId)
+    const { project, token } = await this.getProjectAndToken(repository)
+    let raw: string
+    try {
+      raw = await fetchJobLog(project, jobId, token)
+    } catch (e) {
+      throw new ApiError(409, e instanceof Error ? e.message : String(e))
+    }
+    const text = logToText(parseJobLog(raw))
+    const truncated = text.length > MaxLogChars
+    return ok({
+      job: { id: job.id, name: job.name, status: job.status },
+      truncated,
+      text: truncated ? text.slice(text.length - MaxLogChars) : text,
+    })
   }
 
   private async getRepositoryDetails(id: string) {

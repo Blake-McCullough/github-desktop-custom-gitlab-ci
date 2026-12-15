@@ -230,7 +230,14 @@ export function fetchJobArtifactsArchive(
 
 /** Whether a job can be retried, cancelled or run right now. */
 export function getJobActions(job: IJobDetails): ReadonlyArray<JobAction> {
-  switch (job.status) {
+  return getJobActionsForStatus(job.status)
+}
+
+/** The actions available for a job in the given GitLab status. */
+export function getJobActionsForStatus(
+  status: string
+): ReadonlyArray<JobAction> {
+  switch (status) {
     case 'manual':
       return ['play']
     case 'created':

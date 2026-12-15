@@ -178,10 +178,15 @@ listed.
 ### Remote access from your phone
 
 Manage repositories from a phone on the same network: see their branches and
-changes, fetch, pull, push, commit, and switch or create branches.
+changes, fetch, pull, push, commit, and switch or create branches. For GitLab
+repositories it also shows the pipeline for the latest push, grouped by stage:
+open a job to read its log, run a manual job, retry or cancel a job, or retry
+all the failed jobs.
 
 1. Open **Options → Remote access** and tick **Let paired phones manage
-   repositories over the network**. It's off until you turn it on.
+   repositories over the network**. It's off until you turn it on. The first
+   time, Windows or macOS may ask whether to let the app accept network
+   connections: allow it on private networks.
 2. Choose **Pair a phone…** and scan the QR code with the phone's camera (or
    open the address shown and type the 8-character code). The code works
    once and expires after 5 minutes.

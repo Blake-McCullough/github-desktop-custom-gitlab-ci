@@ -755,3 +755,125 @@ textarea.input {
     transition: none !important;
   }
 }
+
+/* ----- Pipelines -------------------------------------------------------- */
+
+.card-title .icon {
+  margin-right: 2px;
+}
+
+.icon-btn.small {
+  width: 32px;
+  height: 32px;
+  color: var(--muted);
+}
+
+.icon-btn.small .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.pipeline-dot {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  align-self: center;
+}
+
+.pipeline-dot.success { background: var(--green); }
+.pipeline-dot.failed { background: var(--red); }
+.pipeline-dot.running { background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
+.pipeline-dot.pending { background: var(--yellow); }
+.pipeline-dot.neutral { background: var(--muted); }
+
+@keyframes pulse {
+  50% { opacity: 0.35; }
+}
+
+.status-pill {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 10px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.status-pill.success { background: var(--green); }
+.status-pill.failed { background: var(--red); }
+.status-pill.running { background: var(--accent); }
+.status-pill.pending { background: var(--yellow); }
+.status-pill.neutral { background: var(--muted); }
+
+.pipeline-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+
+.stage .list-heading {
+  margin-top: 10px;
+}
+
+.job-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  text-align: left;
+}
+
+.job-name {
+  flex: 1;
+  min-width: 0;
+  word-break: break-word;
+}
+
+.job-status {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.stage + .btn {
+  margin-top: 12px;
+}
+
+.sheet.full {
+  height: 90vh;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.sheet-actions.row {
+  grid-template-columns: 1fr 1fr;
+  margin-top: 10px;
+}
+
+.log {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 10px;
+  overflow: auto;
+  border-radius: 8px;
+  background: #0d1117;
+  color: #e6edf3;
+  font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre-wrap;
+  word-break: break-word;
+  -webkit-overflow-scrolling: touch;
+}
+
+.small {
+  font-size: 13px;
+  margin: 0 0 6px;
+}
