@@ -565,3 +565,11 @@
     word-break: break-all;
   }
 }
+
+.remote-access .remote-refused {
+  margin-bottom: var(--spacing);
+
+  .octicon {
+    color: var(--warning-color, #9a6700);
+  }
+}

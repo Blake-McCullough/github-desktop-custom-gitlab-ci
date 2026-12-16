@@ -16,8 +16,10 @@ import {
   IRemoteAccessState,
   IRemoteDevice,
   IRemoteRequest,
+  IRefusedConnection,
   IRemoteResponse,
-  isLocalNetworkAddress,
+  isAllowedAddress,
+  normalizeAddress,
   makePairingCode,
   normalizePairingCode,
   PairingCodeLifetimeMs,
@@ -40,6 +42,7 @@ interface IStoredSettings {
   readonly confirmMode: RemoteConfirmMode
   readonly devices: ReadonlyArray<IStoredDevice>
   readonly certificate: ISelfSignedCertificate | null
+  readonly allowedAddresses: ReadonlyArray<string>
 }
 
 const DefaultSettings: IStoredSettings = {
@@ -48,6 +51,7 @@ const DefaultSettings: IStoredSettings = {
   confirmMode: 'risky',
   devices: [],
   certificate: null,
+  allowedAddresses: [],
 }
 
 const MaxDevices = 20
@@ -103,6 +107,8 @@ export class RemoteAccessServer {
     attempts: number
   } | null = null
   private readonly failedPairs = new Map<string, number[]>()
+  private readonly refused = new Map<string, IRefusedConnection>()
+  private lastRefusedEmit = 0
   private saveTimer: ReturnType<typeof setTimeout> | null = null
 
   public constructor(
@@ -121,6 +127,11 @@ export class RemoteAccessServer {
         ...DefaultSettings,
         ...raw,
         devices: Array.isArray(raw.devices) ? raw.devices : [],
+        allowedAddresses: Array.isArray(raw.allowedAddresses)
+          ? raw.allowedAddresses.filter(
+              (a: unknown): a is string => typeof a === 'string'
+            )
+          : [],
       }
     } catch {
       this.settings = DefaultSettings
@@ -172,6 +183,10 @@ export class RemoteAccessServer {
       devices: devices.map(({ tokenHash, ...device }) => device),
       confirmMode,
       error: this.error,
+      allowedAddresses: this.settings.allowedAddresses,
+      refused: [...this.refused.values()]
+        .filter(r => !this.settings.allowedAddresses.includes(r.address))
+        .sort((a, b) => b.lastAt - a.lastAt),
     }
   }
 
@@ -204,6 +219,54 @@ export class RemoteAccessServer {
       await this.start()
     }
     return this.getState()
+  }
+
+  /** Allow or stop allowing connections from one address. */
+  public allowAddress(address: string, allow: boolean): IRemoteAccessState {
+    const ip = normalizeAddress(address)
+    const others = this.settings.allowedAddresses.filter(a => a !== ip)
+    if (allow && !/^[0-9a-f:.]+$/.test(ip)) {
+      return this.getState()
+    }
+    if (allow) {
+      this.refused.delete(ip)
+      log.info(`Remote access: allowed connections from ${ip}`)
+    }
+    this.update({ allowedAddresses: allow ? [...others, ip] : others })
+    return this.getState()
+  }
+
+  /** Note a connection turned away, so Options can offer to allow it. */
+  private noteRefused(address: string | undefined) {
+    if (address === undefined) {
+      return
+    }
+    const ip = normalizeAddress(address)
+    const previous = this.refused.get(ip)
+    const now = Date.now()
+    if (previous === undefined || now - previous.lastAt > 60 * 1000) {
+      log.info(
+        `Remote access: refused a connection from ${ip}, which isn't on a private network`
+      )
+    }
+    this.refused.delete(ip)
+    this.refused.set(ip, {
+      address: ip,
+      lastAt: now,
+      count: (previous?.count ?? 0) + 1,
+    })
+    // Keep the five most recent.
+    while (this.refused.size > 5) {
+      const oldest = this.refused.keys().next().value
+      if (oldest === undefined) {
+        break
+      }
+      this.refused.delete(oldest)
+    }
+    if (previous === undefined || now - this.lastRefusedEmit > 5000) {
+      this.lastRefusedEmit = now
+      this.host.onStateChanged(this.getState())
+    }
   }
 
   public revokeDevice(id: string): IRemoteAccessState {
@@ -362,7 +425,9 @@ export class RemoteAccessServer {
     )
     // Drop connections from outside private networks before TLS starts.
     server.on('connection', (socket: Socket) => {
-      if (!isLocalNetworkAddress(socket.remoteAddress)) {
+      const address = socket.remoteAddress
+      if (!isAllowedAddress(address, this.settings.allowedAddresses)) {
+        this.noteRefused(address)
         socket.destroy()
       }
     })
@@ -416,7 +481,7 @@ export class RemoteAccessServer {
 
   private async handle(req: IncomingMessage, res: ServerResponse) {
     const address = req.socket.remoteAddress ?? ''
-    if (!isLocalNetworkAddress(address)) {
+    if (!isAllowedAddress(address, this.settings.allowedAddresses)) {
       req.socket.destroy()
       return
     }
@@ -576,7 +641,10 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   })
 }
 
-/** This computer's addresses on private networks, best first. */
+/**
+ * This computer's addresses, best first: home and office networks, then
+ * private-network apps like Tailscale, then any others (such as a VPN's).
+ */
 export function getLocalAddresses(): ReadonlyArray<string> {
   const addresses: string[] = []
   for (const list of Object.values(os.networkInterfaces())) {
@@ -584,7 +652,6 @@ export function getLocalAddresses(): ReadonlyArray<string> {
       if (
         !info.internal &&
         info.family === 'IPv4' &&
-        isLocalNetworkAddress(info.address) &&
         !info.address.startsWith('169.254.')
       ) {
         addresses.push(info.address)

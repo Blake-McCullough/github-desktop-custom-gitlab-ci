@@ -38,6 +38,17 @@ export interface IRemoteAccessState {
   readonly confirmMode: RemoteConfirmMode
   /** Why the server couldn't start, if it couldn't. */
   readonly error: string | null
+  /** Addresses outside private networks the user has allowed (e.g. a VPN). */
+  readonly allowedAddresses: ReadonlyArray<string>
+  /** Recent connections that were turned away, newest first. */
+  readonly refused: ReadonlyArray<IRefusedConnection>
+}
+
+/** A connection the server turned away because of where it came from. */
+export interface IRefusedConnection {
+  readonly address: string
+  readonly lastAt: number
+  readonly count: number
 }
 
 export interface IRemoteAccessSettingsUpdate {
@@ -150,6 +161,36 @@ export function isLocalNetworkAddress(address: string | undefined): boolean {
   const first = parseInt(ip.split(':')[0] || '0', 16)
   // fc00::/7 (unique local, which Tailscale also uses) and fe80::/10.
   return (first & 0xfe00) === 0xfc00 || (first & 0xffc0) === 0xfe80
+}
+
+/** An address without an IPv6 zone or IPv4-mapped prefix, in lower case. */
+export function normalizeAddress(address: string): string {
+  let ip = address.trim().toLowerCase()
+  const zone = ip.indexOf('%')
+  if (zone !== -1) {
+    ip = ip.substring(0, zone)
+  }
+  if (ip.startsWith('::ffff:') && ip.includes('.')) {
+    ip = ip.substring('::ffff:'.length)
+  }
+  return ip
+}
+
+/**
+ * Whether a connection from `address` may reach the server: any private
+ * network, or an address the user allowed (such as a VPN's).
+ */
+export function isAllowedAddress(
+  address: string | undefined,
+  allowed: ReadonlyArray<string>
+): boolean {
+  if (address === undefined || address.length === 0) {
+    return false
+  }
+  return (
+    isLocalNetworkAddress(address) ||
+    allowed.includes(normalizeAddress(address))
+  )
 }
 
 /** Rank an address for showing in the QR code: home networks first. */

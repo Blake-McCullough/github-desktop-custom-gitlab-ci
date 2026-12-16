@@ -77,6 +77,9 @@ export function installRemoteAccess(getMainWindow: () => AppWindow | null) {
   ipcMain.handle('remote-access-revoke-device', async (_, id) =>
     server.revokeDevice(id)
   )
+  ipcMain.handle('remote-access-allow-address', async (_, address, allow) =>
+    server.allowAddress(address, allow)
+  )
   ipcMain.handle(
     'remote-access-confirm',
     async (_, confirmation: IRemoteConfirmation) => {

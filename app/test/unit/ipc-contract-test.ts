@@ -103,6 +103,7 @@ describe('IPC channel contract', () => {
     'remote-access-start-pairing',
     'remote-access-cancel-pairing',
     'remote-access-revoke-device',
+    'remote-access-allow-address',
     'remote-access-confirm',
     'open-external',
     'is-in-application-folder',

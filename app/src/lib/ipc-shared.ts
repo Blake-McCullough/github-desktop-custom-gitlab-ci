@@ -152,6 +152,11 @@ export type RequestResponseChannels = {
   'remote-access-start-pairing': () => Promise<IPairingInfo>
   'remote-access-cancel-pairing': () => Promise<void>
   'remote-access-revoke-device': (id: string) => Promise<IRemoteAccessState>
+  /** Allow (or stop allowing) connections from an address, e.g. a VPN's. */
+  'remote-access-allow-address': (
+    address: string,
+    allow: boolean
+  ) => Promise<IRemoteAccessState>
   /** Ask on the computer (if the settings say to) before a phone acts. */
   'remote-access-confirm': (
     confirmation: IRemoteConfirmation

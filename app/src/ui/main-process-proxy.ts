@@ -242,6 +242,10 @@ export const revokeRemoteAccessDevice = invokeProxy(
   'remote-access-revoke-device',
   1
 )
+export const allowRemoteAccessAddress = invokeProxy(
+  'remote-access-allow-address',
+  2
+)
 export const confirmRemoteAccessAction = invokeProxy('remote-access-confirm', 1)
 
 /** The menu items whose shortcuts can be changed in Preferences. */

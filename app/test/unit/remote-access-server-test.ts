@@ -188,4 +188,29 @@ describe('remote access server', () => {
     })
     assert.equal(res.status, 403)
   })
+
+  it('remembers refused addresses and lets them be allowed', () => {
+    // Connections from outside private networks are dropped before TLS,
+    // which a test on this machine can't make, so drive the bookkeeping.
+    const anyServer = server as unknown as {
+      noteRefused: (address: string) => void
+    }
+    anyServer.noteRefused('::ffff:203.0.113.7')
+    anyServer.noteRefused('203.0.113.7')
+    let state = server.getState()
+    assert.deepEqual(
+      state.refused.map(r => [r.address, r.count]),
+      [['203.0.113.7', 2]]
+    )
+
+    state = server.allowAddress('203.0.113.7', true)
+    assert.deepEqual(state.allowedAddresses, ['203.0.113.7'])
+    assert.equal(state.refused.length, 0)
+
+    state = server.allowAddress('not an address', true)
+    assert.deepEqual(state.allowedAddresses, ['203.0.113.7'])
+
+    state = server.allowAddress('203.0.113.7', false)
+    assert.deepEqual(state.allowedAddresses, [])
+  })
 })

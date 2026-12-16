@@ -4,6 +4,7 @@ import {
   addressPreference,
   cleanDeviceName,
   getPairingUrl,
+  isAllowedAddress,
   isLocalNetworkAddress,
   makePairingCode,
   needsDesktopConfirmation,
@@ -83,5 +84,14 @@ describe('remote access helpers', () => {
     assert.equal(needsDesktopConfirmation('risky', false), false)
     assert.equal(needsDesktopConfirmation('risky', true), true)
     assert.equal(needsDesktopConfirmation('all', false), true)
+  })
+
+  it('lets in addresses the user allowed, such as a VPN', () => {
+    assert.equal(isAllowedAddress('203.0.113.7', []), false)
+    assert.equal(isAllowedAddress('203.0.113.7', ['203.0.113.7']), true)
+    assert.equal(isAllowedAddress('::ffff:203.0.113.7', ['203.0.113.7']), true)
+    assert.equal(isAllowedAddress('203.0.113.8', ['203.0.113.7']), false)
+    assert.equal(isAllowedAddress('192.168.1.4', []), true)
+    assert.equal(isAllowedAddress(undefined, ['203.0.113.7']), false)
   })
 })

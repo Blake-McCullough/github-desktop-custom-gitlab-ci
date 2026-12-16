@@ -9,6 +9,7 @@ import * as octicons from '../octicons/octicons.generated'
 import * as ipcRenderer from '../../lib/ipc-renderer'
 import { formatRelative } from '../../lib/format-relative'
 import {
+  allowRemoteAccessAddress,
   cancelRemoteAccessPairing,
   getRemoteAccessState,
   revokeRemoteAccessDevice,
@@ -18,6 +19,7 @@ import {
 import {
   getPairingUrl,
   IPairingInfo,
+  IRefusedConnection,
   IRemoteAccessState,
   IRemoteDevice,
   RemoteConfirmMode,
@@ -92,6 +94,53 @@ function DeviceRow(props: {
         </span>
       </div>
       <Button onClick={onClick} ariaLabel={`Remove ${device.name}`}>
+        Remove
+      </Button>
+    </li>
+  )
+}
+
+function RefusedRow(props: {
+  readonly refused: IRefusedConnection
+  readonly now: number
+  readonly onAllow: (address: string) => void
+}) {
+  const { refused, now, onAllow } = props
+  const onClick = React.useCallback(
+    () => onAllow(refused.address),
+    [onAllow, refused.address]
+  )
+  return (
+    <li>
+      <Octicon symbol={octicons.alert} />
+      <div className="remote-device-text">
+        <span className="remote-device-name">{refused.address}</span>
+        <span className="remote-device-meta">
+          Turned away {formatRelative(refused.lastAt - now)}
+          {refused.count > 1 && ` (${refused.count} times)`}
+        </span>
+      </div>
+      <Button onClick={onClick}>Allow this address</Button>
+    </li>
+  )
+}
+
+function AllowedRow(props: {
+  readonly address: string
+  readonly onRemove: (address: string) => void
+}) {
+  const { address, onRemove } = props
+  const onClick = React.useCallback(
+    () => onRemove(address),
+    [onRemove, address]
+  )
+  return (
+    <li>
+      <Octicon symbol={octicons.check} />
+      <div className="remote-device-text">
+        <span className="remote-device-name">{address}</span>
+      </div>
+      <Button onClick={onClick} ariaLabel={`Stop allowing ${address}`}>
         Remove
       </Button>
     </li>
@@ -221,6 +270,68 @@ export class RemoteAccess extends React.Component<{}, IRemoteAccessPaneState> {
     this.setState({ state })
   }
 
+  private onAllowAddress = async (address: string) => {
+    const state = await allowRemoteAccessAddress(address, true)
+    this.setState({ state })
+  }
+
+  private onRemoveAllowedAddress = async (address: string) => {
+    const state = await allowRemoteAccessAddress(address, false)
+    this.setState({ state })
+  }
+
+  /**
+   * Connections from outside private networks are dropped. Phones on some
+   * VPNs come from such addresses, so show them and offer to allow them.
+   */
+  private renderNetworkAccess(state: IRemoteAccessState) {
+    const { refused, allowedAddresses } = state
+    if (refused.length === 0 && allowedAddresses.length === 0) {
+      return null
+    }
+    return (
+      <div className="advanced-section">
+        <h2>Other networks</h2>
+        {refused.length > 0 && (
+          <>
+            <p className="settings-description">
+              These addresses tried to connect but aren't on a private network,
+              so they were turned away. If one is your phone (for example over a
+              VPN), allow it, then scan the QR code again. Only allow addresses
+              you recognise.
+            </p>
+            <ul className="remote-devices remote-refused">
+              {refused.map(r => (
+                <RefusedRow
+                  key={r.address}
+                  refused={r}
+                  now={this.state.now}
+                  onAllow={this.onAllowAddress}
+                />
+              ))}
+            </ul>
+          </>
+        )}
+        {allowedAddresses.length > 0 && (
+          <>
+            <p className="settings-description">
+              Also allowed to connect (phones still need to be paired):
+            </p>
+            <ul className="remote-devices">
+              {allowedAddresses.map(a => (
+                <AllowedRow
+                  key={a}
+                  address={a}
+                  onRemove={this.onRemoveAllowedAddress}
+                />
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+    )
+  }
+
   private renderPairing(state: IRemoteAccessState) {
     const { pairing, now, justPaired } = this.state
     if (pairing === null) {
@@ -252,7 +363,10 @@ export class RemoteAccess extends React.Component<{}, IRemoteAccessPaneState> {
         <QRCode text={url} size={180} />
         <div className="remote-pairing-steps">
           <ol>
-            <li>Connect the phone to the same Wi-Fi as this computer.</li>
+            <li>
+              Connect the phone to the same Wi-Fi as this computer (or the same
+              private network, such as Tailscale).
+            </li>
             <li>Scan the code with the phone's camera.</li>
             <li>
               The phone will warn that the connection isn't private, because the
@@ -266,7 +380,7 @@ export class RemoteAccess extends React.Component<{}, IRemoteAccessPaneState> {
           </p>
           {state.addresses.length > 1 && (
             <Select
-              label="Address"
+              label="Address in the QR code (pick one the phone can reach, such as a VPN or Tailscale address)"
               value={address}
               onChange={this.onAddressChanged}
             >
@@ -352,6 +466,8 @@ export class RemoteAccess extends React.Component<{}, IRemoteAccessPaneState> {
               {this.renderPairing(state)}
               {this.renderDevices(state)}
             </div>
+
+            {this.renderNetworkAccess(state)}
 
             <div className="advanced-section">
               <h2>Safety</h2>

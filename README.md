@@ -216,6 +216,15 @@ How it stays safe:
   asks again before it happens.
 - The port (47400 by default) can be changed in Options.
 
+**Phone on a VPN?** Some VPNs give the phone an address outside the private
+ranges, so the computer turns it away and Safari says the network connection
+was lost. **Options → Remote access → Other networks** lists addresses that
+were turned away: choose **Allow this address** for your phone's, then scan the
+QR code again (it still has to pair). If the computer is on the VPN too, pick
+its VPN address under **Address in the QR code**. A VPN that sends all the
+phone's traffic elsewhere can also block it from reaching your home network;
+turn on its "allow LAN access" option, or use Tailscale.
+
 ### Settings backup
 
 **File → Export settings** saves this app's settings to a file:
