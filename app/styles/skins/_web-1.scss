@@ -1,0 +1,244 @@
+// Web 1.0 style for the main window. See _web-1-common.scss.
+@import 'web-1-common';
+
+body.skin-web-1 {
+  .button-component {
+    @include w1-button;
+  }
+
+  .button-component[type='submit'],
+  .button-component-primary {
+    // The default button has an extra black outline.
+    outline: 1px solid #000;
+    outline-offset: 0;
+  }
+
+  .link-button-component {
+    color: $w1-link;
+    text-decoration: underline;
+
+    &:visited {
+      color: $w1-visited;
+    }
+  }
+
+  // ----- Menu bar and toolbar --------------------------------------------
+  #desktop-app-title-bar,
+  #app-menu-bar {
+    background: $w1-grey;
+    color: #000;
+  }
+
+  #desktop-app-toolbar {
+    background: linear-gradient(to right, $w1-navy, #1084d0);
+    border-bottom: 2px solid;
+    border-bottom-color: $w1-dark;
+
+    .toolbar-button > .button-component,
+    .toolbar-button > button {
+      background: transparent;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      outline: none;
+      height: 100%;
+      color: #fff;
+
+      .title {
+        font-family: $w1-serif;
+        font-size: 14px;
+        font-weight: bold;
+        color: $w1-yellow;
+      }
+
+      &:hover:not(:disabled) {
+        background: rgba(255, 255, 255, 0.15);
+        text-decoration: underline;
+      }
+    }
+
+    .toolbar-dropdown.open > .toolbar-button > button,
+    .toolbar-dropdown.open > .toolbar-button > button:hover:not(:disabled) {
+      @include w1-sunken;
+      background: $w1-grey;
+      color: #000;
+
+      .title,
+      .description,
+      .octicon {
+        color: #000;
+        fill: #000;
+      }
+    }
+  }
+
+  // ----- Tabs ------------------------------------------------------------
+  .tab-bar.tabs {
+    background: $w1-grey;
+    padding: 3px 3px 0;
+    gap: 2px;
+
+    .tab-bar-item {
+      background: $w1-grey;
+      border: 2px solid;
+      border-color: #fff $w1-dark transparent #fff;
+      border-radius: 3px 3px 0 0;
+      color: #000;
+
+      &.selected {
+        background: $w1-grey-light;
+        font-weight: bold;
+        margin-bottom: -2px;
+        border-bottom-color: $w1-grey-light;
+      }
+    }
+  }
+
+  .tab-bar.vertical .tab-bar-item {
+    border-radius: 0;
+    color: $w1-link;
+    text-decoration: underline;
+
+    &.selected {
+      background: $w1-navy;
+      color: #fff;
+      text-decoration: none;
+
+      .octicon {
+        fill: #fff;
+      }
+    }
+  }
+
+  // ----- Sidebar: links on a starfield ----------------------------------
+  .repositories-sidebar {
+    @include w1-starfield;
+    color: #fff;
+    border-right: 2px solid;
+    border-right-color: $w1-dark;
+
+    .repositories-sidebar-header .title {
+      font-family: $w1-serif;
+      font-size: 16px;
+      font-weight: bold;
+      color: $w1-yellow;
+    }
+
+    .repositories-sidebar-group {
+      background: transparent;
+    }
+
+    .repositories-sidebar-group-header {
+      font-family: $w1-serif;
+      font-size: 14px;
+      font-weight: bold;
+      color: $w1-lime;
+      border-bottom: 2px groove $w1-grey;
+    }
+
+    .list-item {
+      color: #8cf;
+      text-decoration: underline;
+
+      &.selected {
+        color: #fff;
+        text-decoration: none;
+      }
+    }
+  }
+
+  // ----- Dialogs: a window with a navy title bar -------------------------
+  dialog {
+    @include w1-raised;
+    background: $w1-grey;
+    border-radius: 0;
+
+    .dialog-header {
+      background: linear-gradient(to right, $w1-navy, #1084d0);
+      border-bottom: none;
+      height: 26px;
+
+      h1 {
+        color: #fff;
+        font-family: $w1-sans;
+        font-size: 12px;
+        font-weight: bold;
+      }
+
+      svg.icon {
+        fill: #fff;
+      }
+
+      .close {
+        @include w1-button;
+        width: 18px;
+        height: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+    }
+
+    .dialog-content,
+    .dialog-footer {
+      background: $w1-grey;
+      border-top: none;
+    }
+  }
+
+  #foldout-container .foldout {
+    @include w1-raised;
+    background: #fff;
+  }
+
+  .filter-list-group-header,
+  .list-sticky-header {
+    font-family: $w1-serif;
+    font-weight: bold;
+    color: $w1-navy;
+  }
+
+  // ----- No repositories: "under construction" ---------------------------
+  #no-repositories {
+    @include w1-starfield;
+    position: relative;
+
+    > section {
+      @include w1-raised;
+      background: #fff;
+      color: #000;
+      padding: var(--spacing-double);
+    }
+
+    header {
+      text-align: center;
+
+      h1 {
+        font-family: $w1-serif;
+        font-size: 30px;
+        font-weight: bold;
+        background: linear-gradient(90deg, #f00, #f80, #ee0, #0c0, #00f, #80f);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+
+      &::after {
+        // A striped "under construction" band.
+        content: 'UNDER CONSTRUCTION';
+        display: block;
+        margin-top: var(--spacing);
+        padding: 4px 0;
+        font: bold 12px/1 $w1-sans;
+        letter-spacing: 0.2em;
+        color: #000;
+        // A yellow plate for the words, over black and yellow stripes.
+        background: linear-gradient($w1-yellow, $w1-yellow) center / 210px 100% no-repeat, repeating-linear-gradient(-45deg, $w1-yellow 0 14px, #000 14px 28px);
+      }
+    }
+
+    a {
+      color: $w1-link;
+    }
+  }
+}

@@ -82,6 +82,23 @@ export const BuiltInSkins: ReadonlyArray<IAppSkin> = [
       text: '#f6ecff',
     },
   },
+  {
+    id: 'web-1',
+    name: 'Web 1.0',
+    description:
+      'A late-90s homepage: grey bevelled buttons, navy title bars, blue links and a starfield. Always light.',
+    author: null,
+    mode: 'light',
+    builtIn: true,
+    css: '',
+    preview: {
+      window: '#c0c0c0',
+      toolbar: '#000080',
+      sidebar: '#000018',
+      accent: '#0000ee',
+      text: '#000000',
+    },
+  },
 ]
 
 const SelectedKey = 'app-skin'

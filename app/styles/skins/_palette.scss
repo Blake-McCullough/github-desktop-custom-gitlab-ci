@@ -1,0 +1,115 @@
+// Shared by theme styles: set the app's colour variables from a handful of
+// colours, so each style only says what makes it different. Use inside a
+// `body.skin-<id>` block. Every argument is a colour except $font.
+
+@mixin skin-palette(
+  $background,
+  $panel,
+  $border,
+  $text,
+  $text-dim,
+  $accent,
+  $accent-text,
+  $link,
+  $selection,
+  $selection-text,
+  $hover,
+  $toolbar,
+  $toolbar-text,
+  $toolbar-text-dim,
+  $menu,
+  $menu-text,
+  $font: null
+) {
+  @if $font != null {
+    --font-family-sans-serif: #{$font};
+    font-family: $font;
+  }
+
+  --text-color: #{$text};
+  --text-secondary-color: #{$text-dim};
+  --text-secondary-color-muted: #{$text-dim};
+  --background-color: #{$background};
+  --box-background-color: #{$background};
+  --box-alt-background-color: #{$panel};
+  --box-border-color: #{$border};
+  --box-border-contrast-color: #{$border};
+  --base-border: 1px solid #{$border};
+  --contrast-border: 1px solid #{$border};
+  --box-placeholder-color: #{$text-dim};
+
+  --box-selected-background-color: #{$panel};
+  --box-selected-text-color: #{$text};
+  --box-selected-active-background-color: #{$selection};
+  --box-selected-active-text-color: #{$selection-text};
+  --box-selected-active-border-color: #{$selection};
+  --box-hover-background-color: #{$hover};
+  --list-item-hover-background-color: #{$hover};
+
+  --link-button-color: #{$link};
+  --link-button-hover-color: #{$link};
+  --focus-color: #{$accent};
+  --accent-color: #{$accent};
+  --button-background: #{$accent};
+  --button-hover-background: #{$accent};
+  --button-text-color: #{$accent-text};
+  --secondary-button-background: #{$panel};
+  --secondary-button-border-color: #{$border};
+  --secondary-button-text-color: #{$text};
+
+  --toolbar-background-color: #{$toolbar};
+  --toolbar-border-color: #{$border};
+  --toolbar-text-color: #{$toolbar-text};
+  --toolbar-text-secondary-color: #{$toolbar-text-dim};
+  --toolbar-button-color: #{$toolbar-text};
+  --toolbar-button-secondary-color: #{$toolbar-text-dim};
+  --toolbar-button-background-color: transparent;
+  --toolbar-button-border-color: transparent;
+  --toolbar-button-hover-color: #{$toolbar-text};
+  --toolbar-button-hover-background-color: rgba(255, 255, 255, 0.15);
+  --toolbar-button-hover-border-color: transparent;
+  --toolbar-button-active-color: #{$text};
+  --toolbar-button-active-background-color: #{$panel};
+  --toolbar-button-active-border-color: #{$border};
+  --toolbar-button-focus-background-color: rgba(255, 255, 255, 0.2);
+
+  --app-menu-button-color: #{$menu-text};
+  --app-menu-button-hover-color: #{$selection-text};
+  --app-menu-button-hover-background-color: #{$selection};
+  --app-menu-button-active-color: #{$selection-text};
+  --app-menu-button-active-background-color: #{$selection};
+  --app-menu-pane-color: #{$text};
+  --app-menu-pane-secondary-color: #{$text-dim};
+  --app-menu-pane-background-color: #{$background};
+  --app-menu-divider-color: #{$border};
+
+  --tab-bar-active-color: #{$accent};
+  --tab-bar-background-color: #{$panel};
+  --tab-bar-hover-background-color: #{$hover};
+
+  --text-field-focus-shadow-color: transparent;
+  --tooltip-background-color: #{$panel};
+  --tooltip-color: #{$text};
+  --win32-title-bar-background-color: #{$menu};
+
+  accent-color: $accent;
+
+  ::selection {
+    background: $selection;
+    color: $selection-text;
+  }
+}
+
+// The fields used for typing, so styles can restyle them together.
+@mixin skin-text-fields {
+  input[type='text'],
+  input[type='search'],
+  input[type='password'],
+  input[type='email'],
+  input[type='url'],
+  input[type='number'],
+  textarea,
+  select {
+    @content;
+  }
+}

@@ -1138,3 +1138,66 @@ body.skin-synthwave {
     }
   }
 }
+
+/* ----------------------------- Web 1.0 style ------------------------------ */
+@import '../../../styles/skins/web-1-common';
+
+body.skin-web-1 {
+  background: #fff;
+
+  button {
+    @include w1-button;
+  }
+
+  .pipeline-header {
+    background: linear-gradient(to right, $w1-navy, #1084d0);
+    color: #fff;
+
+    h1 {
+      font-family: $w1-serif;
+      color: $w1-yellow;
+    }
+
+    a,
+    .pipeline-meta,
+    .pipeline-meta * {
+      color: #dde6ff;
+    }
+  }
+
+  .pipeline-view-switch {
+    background: $w1-grey;
+
+    button.selected {
+      @include w1-sunken;
+      background: $w1-grey-light;
+      font-weight: bold;
+    }
+  }
+
+  .graph-stage-label {
+    font-family: $w1-serif;
+    font-weight: bold;
+    color: $w1-navy;
+  }
+
+  .graph-job {
+    @include w1-raised;
+    background: $w1-grey;
+    border-radius: 0;
+
+    button {
+      border: none;
+      box-shadow: none;
+      background: transparent;
+    }
+
+    &.selected {
+      outline: 2px dotted #000;
+    }
+  }
+
+  .pipeline-graph-edges .graph-edge {
+    stroke: $w1-navy;
+  }
+}

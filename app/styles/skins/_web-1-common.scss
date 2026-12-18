@@ -1,0 +1,118 @@
+// Web 1.0 style: a late-90s personal homepage. Grey bevelled buttons, navy
+// title bars, blue underlined links, serif headings and a starfield.
+// Shared by the main window and the pipeline window.
+@import 'palette';
+
+$w1-grey: #c0c0c0;
+$w1-grey-light: #dfdfdf;
+$w1-dark: #808080;
+$w1-navy: #000080;
+$w1-link: #0000ee;
+$w1-visited: #551a8b;
+$w1-yellow: #ffff00;
+$w1-lime: #00ff00;
+$w1-serif: 'Times New Roman', Times, 'Liberation Serif', serif;
+$w1-sans: Verdana, Arial, 'DejaVu Sans', sans-serif;
+
+// A raised 3D edge, like a button in an old browser.
+@mixin w1-raised {
+  border: 2px solid;
+  border-color: #fff $w1-dark $w1-dark #fff;
+  box-shadow: 1px 1px 0 #000;
+}
+
+// A sunken 3D edge, like a text box or a pressed button.
+@mixin w1-sunken {
+  border: 2px solid;
+  border-color: $w1-dark #fff #fff $w1-dark;
+  box-shadow: inset 1px 1px 0 #000;
+}
+
+// Twinkling white dots on a night sky, tiled.
+@mixin w1-starfield {
+  background-color: #000018;
+  background-image: radial-gradient(1px 1px at 12px 18px, #fff 99%, transparent), radial-gradient(1px 1px at 64px 42px, #ffd 99%, transparent),
+    radial-gradient(1.5px 1.5px at 98px 90px, #fff 99%, transparent), radial-gradient(1px 1px at 30px 110px, #aaf 99%, transparent), radial-gradient(1px 1px at 140px 20px, #fff 99%, transparent),
+    radial-gradient(1.5px 1.5px at 170px 130px, #ffe 99%, transparent), radial-gradient(1px 1px at 120px 160px, #fff 99%, transparent), radial-gradient(1px 1px at 50px 170px, #ccf 99%, transparent);
+  background-size: 190px 190px;
+}
+
+@mixin w1-button {
+  @include w1-raised;
+  background: $w1-grey;
+  color: #000;
+  border-radius: 0;
+  font-family: $w1-sans;
+
+  &:active:not(:disabled):not([aria-disabled='true']) {
+    @include w1-sunken;
+  }
+
+  &:focus-visible {
+    outline: 1px dotted #000;
+    outline-offset: -5px;
+  }
+
+  &:disabled,
+  &[aria-disabled='true'] {
+    color: $w1-dark;
+    text-shadow: 1px 1px 0 #fff;
+  }
+}
+
+body.skin-web-1 {
+  @include skin-palette(
+    $background: #ffffff,
+    $panel: $w1-grey,
+    $border: $w1-dark,
+    $text: #000000,
+    $text-dim: #404040,
+    $accent: $w1-navy,
+    $accent-text: #ffffff,
+    $link: $w1-link,
+    $selection: $w1-navy,
+    $selection-text: #ffffff,
+    $hover: #e8e8ff,
+    $toolbar: $w1-navy,
+    $toolbar-text: #ffffff,
+    $toolbar-text-dim: #c0c0ff,
+    $menu: $w1-grey,
+    $menu-text: #000000,
+    $font: $w1-sans
+  );
+  --border-radius: 0;
+  --button-border-radius: 0;
+  --scroll-bar-thumb-background-color: #{$w1-grey};
+  --scroll-bar-thumb-background-color-active: #{$w1-grey};
+
+  h1,
+  h2,
+  h3 {
+    font-family: $w1-serif;
+  }
+
+  @include skin-text-fields {
+    @include w1-sunken;
+    border-radius: 0;
+    background: #fff;
+    color: #000;
+    font-family: $w1-sans;
+
+    &:focus {
+      outline: none;
+      box-shadow: inset 1px 1px 0 #000;
+    }
+  }
+
+  ::-webkit-scrollbar {
+    width: 16px;
+    height: 16px;
+    background: repeating-conic-gradient(#fff 0 25%, $w1-grey 0 50%) 0 0 / 2px 2px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @include w1-raised;
+    background: $w1-grey;
+    border-radius: 0;
+  }
+}

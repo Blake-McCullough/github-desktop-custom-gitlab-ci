@@ -299,6 +299,10 @@ Built-in styles:
 - **Synthwave**: neon pink and cyan glow on a deep purple night, glowing
   toolbar and tabs, outlined neon buttons, and a retro sun over a neon grid
   when you have no repositories. Always dark.
+- **Web 1.0**: a late-90s homepage. Grey bevelled buttons, navy title bars,
+  underlined blue links, serif headings, the sidebar on a starfield, and a
+  rainbow welcome with an "under construction" band when you have no
+  repositories. Always light.
 
 ### Pinned branches
 
