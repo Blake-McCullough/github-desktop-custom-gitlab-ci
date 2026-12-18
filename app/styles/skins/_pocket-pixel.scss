@@ -1,0 +1,72 @@
+// Pocket Pixel style for the main window. See _pocket-pixel-common.scss.
+@import 'pocket-pixel-common';
+
+body.skin-pocket-pixel {
+  .button-component {
+    @include pp-button;
+  }
+
+  // Main buttons are round, like a console's A and B buttons.
+  .button-component[type='submit'],
+  .button-component-primary {
+    background: $pp-button;
+    color: #fff;
+    border-radius: 999px;
+    box-shadow: 0 3px 0 #5c1233;
+    text-shadow: none;
+
+    &:hover:not(:disabled):not([aria-disabled='true']) {
+      background: #b52a67;
+      color: #fff;
+    }
+
+    &:disabled,
+    &[aria-disabled='true'] {
+      background: #a07788;
+      color: #eee;
+    }
+  }
+
+  @include skin-menu-bar($pp-1, $pp-3);
+  @include skin-toolbar($pp-0, $pp-3, $pp-2, $pp-1, $pp-3, $pp-0, 4px solid $pp-1);
+  @include skin-tabs($pp-2, $pp-1, $pp-3, $pp-0, $pp-0, $pp-0, $pp-3);
+  @include skin-sidebar($pp-2, $pp-0, $pp-0, $pp-0, $pp-0, $pp-3, 4px solid $pp-1) {
+    .repositories-sidebar-group-header {
+      text-transform: uppercase;
+    }
+  }
+  @include skin-dialog($pp-3, $pp-0, $pp-3, none, 0, 0 0 0 4px $pp-0, $pp-2) {
+    .dialog-header h1 {
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+  }
+
+  // The welcome is a little screen in a grey bezel.
+  @include skin-empty-state($pp-bezel, $pp-3, none, 0) {
+    background-image: linear-gradient(to bottom, #a4a4b8, $pp-bezel);
+
+    > section {
+      box-shadow: 0 0 0 4px $pp-0, 0 0 0 18px #5a5a6e, 0 0 0 20px #3d3d4d;
+      background-image: repeating-linear-gradient(to bottom, rgba(15, 56, 15, 0.05) 0 2px, transparent 2px 4px);
+    }
+
+    header h1 {
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    &::after {
+      // A power light.
+      content: '';
+      position: absolute;
+      left: 24px;
+      top: 24px;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #e0262f;
+      box-shadow: 0 0 8px #ff4b55;
+    }
+  }
+}

@@ -1482,3 +1482,14 @@ body.skin-green-screen {
 body.skin-amber-screen {
   @include term-pipeline($term-amber);
 }
+
+/*---------------------------- Pocket Pixel style ----------------------------*/
+@import '../../../styles/skins/pocket-pixel-common';
+
+body.skin-pocket-pixel {
+  @include skin-pipeline($pp-3, $pp-0, $pp-3, $pp-2, $pp-0, $pp-3, $pp-0, $pp-2, $pp-0, $pp-0, $pp-0, $pp-1, 0) {
+    button {
+      @include pp-button;
+    }
+  }
+}

@@ -252,6 +252,23 @@ export const BuiltInSkins: ReadonlyArray<IAppSkin> = [
       text: '#ffb000',
     },
   },
+  {
+    id: 'pocket-pixel',
+    name: 'Pocket Pixel',
+    description:
+      "A handheld game console's screen: four shades of green, chunky pixel borders and round buttons. Always light.",
+    author: null,
+    mode: 'light',
+    builtIn: true,
+    css: '',
+    preview: {
+      window: '#9bbc0f',
+      toolbar: '#0f380f',
+      sidebar: '#8bac0f',
+      accent: '#9a2257',
+      text: '#0f380f',
+    },
+  },
 ]
 
 const SelectedKey = 'app-skin'

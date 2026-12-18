@@ -331,6 +331,9 @@ Built-in styles:
   monospace everywhere, inverse-video buttons and a blinking block cursor.
   Always dark.
 - **Amber Screen**: the same old terminal with amber phosphor. Always dark.
+- **Pocket Pixel**: a handheld console's screen. Four shades of green, chunky
+  pixel borders, round red main buttons and the welcome in a grey bezel. Always
+  light.
 
 ### Pinned branches
 

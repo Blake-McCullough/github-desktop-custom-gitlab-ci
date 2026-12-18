@@ -1,0 +1,100 @@
+// Pocket Pixel style: an old handheld game console's screen. Four shades of
+// green, chunky pixel borders, and round buttons like a console's A and B.
+@import 'palette';
+@import 'chrome';
+
+$pp-0: #0f380f; // darkest
+$pp-1: #306230;
+$pp-2: #8bac0f;
+$pp-3: #9bbc0f; // lightest
+$pp-button: #9a2257;
+$pp-bezel: #8b8ba0;
+$pp-font: 'Press Start 2P', 'Lucida Console', 'Courier New', 'DejaVu Sans Mono', monospace;
+
+// A pixel-stepped border: square corners notched by a pixel.
+@mixin pp-border($color: $pp-0, $size: 2px) {
+  border: none;
+  border-radius: 0;
+  box-shadow: 0 (-$size) 0 0 $color, 0 $size 0 0 $color, (-$size) 0 0 0 $color, $size 0 0 0 $color;
+}
+
+@mixin pp-button($fill: $pp-2, $text: $pp-0) {
+  @include pp-border;
+  background: $fill;
+  color: $text;
+  font-family: $pp-font;
+  font-weight: bold;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin: 2px;
+
+  &:hover:not(:disabled):not([aria-disabled='true']) {
+    background: $pp-3;
+    color: $pp-0;
+  }
+
+  &:active:not(:disabled):not([aria-disabled='true']) {
+    background: $pp-1;
+    color: $pp-3;
+  }
+
+  &:focus-visible {
+    outline: 2px dashed $pp-0;
+    outline-offset: 4px;
+  }
+
+  &:disabled,
+  &[aria-disabled='true'] {
+    color: $pp-1;
+    background: $pp-3;
+  }
+}
+
+body.skin-pocket-pixel {
+  @include skin-palette(
+    $background: $pp-3,
+    $panel: $pp-2,
+    $border: $pp-1,
+    $text: $pp-0,
+    $text-dim: $pp-1,
+    $accent: $pp-0,
+    $accent-text: $pp-3,
+    $link: $pp-0,
+    $selection: $pp-0,
+    $selection-text: $pp-3,
+    $hover: rgba(15, 56, 15, 0.12),
+    $toolbar: $pp-0,
+    $toolbar-text: $pp-3,
+    $toolbar-text-dim: $pp-2,
+    $menu: $pp-1,
+    $menu-text: $pp-3,
+    $font: $pp-font
+  );
+  --border-radius: 0;
+  --font-size: 11px;
+  --font-family-monospace: #{$pp-font};
+  --status-success-color: #{$pp-0};
+  --status-error-color: #{$pp-0};
+
+  .octicon,
+  svg.icon {
+    fill: currentColor;
+  }
+
+  @include skin-text-fields {
+    @include pp-border($pp-0);
+    background: $pp-3;
+    color: $pp-0;
+    margin: 2px;
+  }
+
+  ::-webkit-scrollbar {
+    background: $pp-2;
+    width: 12px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: $pp-0;
+    border-radius: 0;
+  }
+}
