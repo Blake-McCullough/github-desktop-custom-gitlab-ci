@@ -1,0 +1,93 @@
+// Vaporwave style: pastel pink and teal, marble, a checkerboard floor, a
+// sunset and wide-spaced lettering.
+@import 'palette';
+@import 'chrome';
+
+$vw-pink: #ff71ce;
+$vw-teal: #01cdfe;
+$vw-mint: #05ffa1;
+$vw-purple: #b967ff;
+$vw-lilac: #f3e6ff;
+$vw-ink: #3b1d5a;
+$vw-font: 'Arial', 'Helvetica Neue', 'DejaVu Sans', sans-serif;
+
+// Soft grey-white marble veining.
+@mixin vw-marble {
+  background-color: #f2eef4;
+  background-image: radial-gradient(ellipse 120% 40% at 20% 30%, rgba(160, 150, 170, 0.18), transparent 60%), radial-gradient(ellipse 80% 30% at 80% 70%, rgba(150, 140, 165, 0.16), transparent 60%),
+    linear-gradient(125deg, transparent 40%, rgba(120, 110, 140, 0.12) 41%, transparent 43%), linear-gradient(160deg, transparent 60%, rgba(120, 110, 140, 0.1) 61%, transparent 62%);
+}
+
+@mixin vw-sunset {
+  background: linear-gradient(to bottom, #ffd0f5 0%, #ff9de2 30%, #c77dff 60%, #6c63ff 100%);
+}
+
+@mixin vw-button($fill: #fff, $text: $vw-ink) {
+  background: $fill;
+  color: $text;
+  border: 2px solid $vw-ink;
+  border-radius: 0;
+  box-shadow: 4px 4px 0 $vw-teal;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+
+  &:hover:not(:disabled):not([aria-disabled='true']) {
+    background: $fill;
+    color: $text;
+    box-shadow: 4px 4px 0 $vw-pink;
+  }
+
+  &:active:not(:disabled):not([aria-disabled='true']) {
+    transform: translate(2px, 2px);
+    box-shadow: 2px 2px 0 $vw-pink;
+  }
+
+  &:focus-visible {
+    outline: 2px dashed $vw-purple;
+    outline-offset: 3px;
+  }
+
+  &:disabled,
+  &[aria-disabled='true'] {
+    opacity: 0.5;
+  }
+}
+
+body.skin-vaporwave {
+  @include skin-palette(
+    $background: #fff8fd,
+    $panel: $vw-lilac,
+    $border: #d9b8ef,
+    $text: $vw-ink,
+    $text-dim: #7a5a96,
+    $accent: $vw-purple,
+    $accent-text: #fff,
+    $link: #8a2be2,
+    $selection: $vw-pink,
+    $selection-text: #fff,
+    $hover: rgba(1, 205, 254, 0.14),
+    $toolbar: $vw-purple,
+    $toolbar-text: #fff,
+    $toolbar-text-dim: #fde7ff,
+    $menu: #fdf0fb,
+    $menu-text: $vw-ink,
+    $font: $vw-font
+  );
+  --border-radius: 0;
+
+  @include skin-text-fields {
+    border: 2px solid $vw-ink;
+    border-radius: 0;
+    background: #fff;
+
+    &:focus {
+      box-shadow: 3px 3px 0 $vw-teal;
+      outline: none;
+    }
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: linear-gradient(to bottom, $vw-pink, $vw-teal);
+    border-radius: 0;
+  }
+}

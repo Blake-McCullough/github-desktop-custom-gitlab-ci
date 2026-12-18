@@ -1506,3 +1506,14 @@ body.skin-blueprint {
     }
   }
 }
+
+/*----------------------------- Vaporwave style ------------------------------*/
+@import '../../../styles/skins/vaporwave-common';
+
+body.skin-vaporwave {
+  @include skin-pipeline(#fff8fd, linear-gradient(90deg, $vw-pink, $vw-purple 50%, $vw-teal), #fff, #fde7ff, $vw-pink, #fff, #8a2be2, #fff, $vw-ink, $vw-ink, $vw-purple, $vw-teal, 0) {
+    button {
+      @include vw-button;
+    }
+  }
+}

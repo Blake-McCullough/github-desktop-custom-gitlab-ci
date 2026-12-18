@@ -337,6 +337,8 @@ Built-in styles:
 - **Blueprint**: a technical drawing. White lines on blueprint blue over a
   grid, everything outlined, dimension-style headings and a drawing title
   block. Always dark.
+- **Vaporwave**: pastel pink and teal, a marble sidebar, offset-shadow buttons,
+  wide lettering, and a sunset over a checkerboard floor. Always light.
 
 ### Pinned branches
 

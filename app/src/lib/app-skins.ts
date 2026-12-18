@@ -286,6 +286,23 @@ export const BuiltInSkins: ReadonlyArray<IAppSkin> = [
       text: '#e8f1ff',
     },
   },
+  {
+    id: 'vaporwave',
+    name: 'Vaporwave',
+    description:
+      'Pastel pink and teal, marble, a checkerboard floor under a sunset, and wide-spaced lettering. Always light.',
+    author: null,
+    mode: 'light',
+    builtIn: true,
+    css: '',
+    preview: {
+      window: '#f3e6ff',
+      toolbar: '#b967ff',
+      sidebar: '#f2eef4',
+      accent: '#ff71ce',
+      text: '#3b1d5a',
+    },
+  },
 ]
 
 const SelectedKey = 'app-skin'
