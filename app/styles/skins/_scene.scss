@@ -1,0 +1,232 @@
+// Scene style for the main window. See _scene-common.scss.
+@import 'scene-common';
+
+body.skin-scene {
+  .button-component {
+    @include sc-button;
+  }
+
+  .button-component[type='submit'],
+  .button-component-primary {
+    @include sc-button;
+    background: linear-gradient(135deg, $sc-pink, #c3007a);
+    color: #fff;
+
+    &:hover:not(:disabled):not([aria-disabled='true']) {
+      background: linear-gradient(135deg, $sc-pink-light, $sc-pink);
+    }
+
+    &:disabled,
+    &[aria-disabled='true'] {
+      background: #24141d;
+      color: #8a6d7d;
+    }
+  }
+
+  // ----- Menu bar and toolbar --------------------------------------------
+  #desktop-app-title-bar,
+  #app-menu-bar {
+    background: #000;
+  }
+
+  #desktop-app-toolbar {
+    background-color: #000;
+    @include sc-glitter;
+    position: relative;
+    border-bottom: none;
+
+    &::after {
+      // A checkerboard strip along the bottom edge.
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 6px;
+      @include sc-checker(3px, #000, $sc-pink);
+      pointer-events: none;
+    }
+
+    .toolbar-button > .button-component,
+    .toolbar-button > button {
+      background: transparent;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      height: 100%;
+      color: #fff;
+
+      .title {
+        color: #fff;
+        text-shadow: 0 0 6px $sc-pink, 0 0 2px $sc-pink;
+      }
+
+      .octicon {
+        fill: $sc-blue;
+      }
+
+      &:hover:not(:disabled) {
+        background: rgba(255, 45, 149, 0.2);
+      }
+    }
+
+    .toolbar-dropdown.open > .toolbar-button > button,
+    .toolbar-dropdown.open > .toolbar-button > button:hover:not(:disabled) {
+      background: $sc-panel;
+      box-shadow: inset 0 -3px 0 $sc-pink;
+    }
+  }
+
+  // ----- Tabs ------------------------------------------------------------
+  .tab-bar.tabs .tab-bar-item {
+    color: $sc-text-dim;
+
+    &.selected {
+      color: $sc-pink-light;
+      border-bottom-color: $sc-pink;
+      text-shadow: 0 0 6px rgba($sc-pink, 0.8);
+    }
+  }
+
+  .tab-bar.vertical .tab-bar-item {
+    border-radius: 12px;
+
+    &.selected {
+      background: $sc-pink;
+      color: #fff;
+
+      .octicon {
+        fill: #fff;
+      }
+    }
+  }
+
+  // ----- Sidebar ---------------------------------------------------------
+  .repositories-sidebar {
+    background-color: #000;
+    @include sc-glitter;
+    border-right: 2px solid $sc-pink;
+
+    .repositories-sidebar-header {
+      // A thin zebra edge under the heading.
+      background: #000;
+      border-bottom: 6px solid;
+      border-image: repeating-linear-gradient(60deg, #000 0 5px, #fff 5px 9px) 6;
+
+      .title {
+        display: inline-block;
+        padding: 0 8px;
+        background: $sc-pink;
+        border-radius: 8px;
+        color: #fff;
+        font-weight: bold;
+        letter-spacing: 0.04em;
+      }
+    }
+
+    .repositories-sidebar-group-header {
+      color: $sc-blue;
+      font-weight: bold;
+      text-transform: lowercase;
+      letter-spacing: 0.06em;
+
+      &::before {
+        content: '\2665  ';
+        color: $sc-pink;
+      }
+    }
+
+    .list-item.selected {
+      background: $sc-pink;
+      color: #fff;
+    }
+  }
+
+  .list-item.selected {
+    background: $sc-pink;
+  }
+
+  // ----- Dialogs ---------------------------------------------------------
+  dialog {
+    background: $sc-panel;
+    border: 2px solid $sc-pink;
+    border-radius: 14px;
+    box-shadow: 0 0 24px rgba($sc-pink, 0.45);
+    overflow: hidden;
+
+    .dialog-header {
+      position: relative;
+      border-bottom: none;
+      background: #000;
+
+      &::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 6px;
+        @include sc-checker(3px, #000, #fff);
+      }
+
+      h1 {
+        color: #fff;
+        text-shadow: 0 0 6px $sc-pink;
+      }
+
+      .close:hover {
+        color: $sc-pink;
+      }
+    }
+
+    .dialog-footer {
+      background: #000;
+    }
+  }
+
+  #foldout-container .foldout {
+    background: $sc-panel;
+    border-right: 2px solid $sc-pink;
+  }
+
+  .filter-list-group-header,
+  .list-sticky-header {
+    color: $sc-blue;
+    text-transform: lowercase;
+  }
+
+  // ----- No repositories: zebra print and a big heart -------------------
+  #no-repositories {
+    @include sc-zebra(#000, #cfcfcf);
+    position: relative;
+
+    > section {
+      position: relative;
+      background-color: #000;
+      @include sc-glitter;
+      border: 3px solid $sc-pink;
+      border-radius: 18px;
+      box-shadow: 0 0 0 6px #000, 0 0 30px rgba($sc-pink, 0.6);
+      padding: var(--spacing-double);
+    }
+
+    header h1 {
+      color: #fff;
+      font-size: 28px;
+      font-weight: bold;
+      text-shadow: 2px 2px 0 $sc-pink, 4px 4px 0 $sc-blue;
+    }
+
+    > section::before {
+      content: '\2665';
+      position: absolute;
+      top: -30px;
+      right: 14px;
+      font-size: 56px;
+      line-height: 1;
+      color: $sc-pink;
+      text-shadow: 3px 3px 0 #000, 0 0 14px rgba($sc-pink, 0.8);
+      transform: rotate(14deg);
+    }
+  }
+}

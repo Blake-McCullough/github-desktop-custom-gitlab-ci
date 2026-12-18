@@ -133,6 +133,23 @@ export const BuiltInSkins: ReadonlyArray<IAppSkin> = [
       text: '#d6dce2',
     },
   },
+  {
+    id: 'scene',
+    name: 'Scene',
+    description:
+      'A mid-2000s scene profile page: hot pink and electric blue on black, zebra print, checkerboards and glitter. Always dark.',
+    author: null,
+    mode: 'dark',
+    builtIn: true,
+    css: '',
+    preview: {
+      window: '#0a0a0c',
+      toolbar: '#ff2d95',
+      sidebar: '#000000',
+      accent: '#00d9ff',
+      text: '#fbe9f4',
+    },
+  },
 ]
 
 const SelectedKey = 'app-skin'

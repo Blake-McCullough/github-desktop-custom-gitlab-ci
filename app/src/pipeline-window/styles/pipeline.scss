@@ -1334,3 +1334,66 @@ body.skin-media-player {
     stroke: $mp-lcd-dim;
   }
 }
+
+/* ------------------------------ Scene style ------------------------------- */
+@import '../../../styles/skins/scene-common';
+
+body.skin-scene {
+  background: $sc-black;
+
+  button {
+    @include sc-button;
+  }
+
+  .pipeline-header {
+    background-color: #000;
+    @include sc-glitter;
+    border-bottom: 3px solid $sc-pink;
+
+    h1 {
+      color: #fff;
+      text-shadow: 2px 2px 0 $sc-pink, 3px 3px 0 $sc-blue;
+    }
+
+    .status-badge {
+      text-shadow: none;
+    }
+  }
+
+  .pipeline-view-switch button.selected {
+    background: $sc-pink;
+    color: #fff;
+  }
+
+  .graph-stage-label {
+    color: $sc-blue;
+    text-transform: lowercase;
+    font-weight: bold;
+  }
+
+  .graph-job {
+    background: #000;
+    border: 1px solid $sc-pink;
+    border-radius: 12px;
+
+    button {
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      color: $sc-text;
+    }
+
+    &:hover {
+      box-shadow: 0 0 10px rgba($sc-pink, 0.6);
+    }
+
+    &.selected {
+      border-color: $sc-blue;
+      box-shadow: 0 0 10px rgba($sc-blue, 0.6);
+    }
+  }
+
+  .pipeline-graph-edges .graph-edge {
+    stroke: $sc-pink;
+  }
+}

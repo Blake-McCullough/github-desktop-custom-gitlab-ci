@@ -312,6 +312,9 @@ Built-in styles:
   playlist, and an animated LED equaliser when you have no repositories
   (it stays still if you've asked your system for reduced motion). Always
   dark.
+- **Scene**: a mid-2000s scene profile page. Hot pink and electric blue on
+  black, glitter, checkerboard strips, hearts, and zebra print behind the
+  welcome when you have no repositories. Always dark.
 
 ### Pinned branches
 
