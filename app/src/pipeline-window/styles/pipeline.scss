@@ -1412,3 +1412,16 @@ body.skin-monochrome-84 {
     }
   }
 }
+
+/*----------------------------- Pinstripe style ------------------------------*/
+@import '../../../styles/skins/pinstripe-common';
+
+body.skin-pinstripe {
+  @include skin-pipeline(#f4f4f4, linear-gradient(to bottom, #e2e2e2, #b8b8b8), $ps-text, #4a4a4a, $ps-blue, #fff, #5b6b80, #fff, $ps-border, $ps-text, #8fb7ea, $ps-blue, 999px) {
+    @include ps-pinstripes;
+
+    button {
+      @include ps-button;
+    }
+  }
+}

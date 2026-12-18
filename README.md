@@ -318,6 +318,9 @@ Built-in styles:
 - **Monochrome '84**: the first graphical desktops. Pure black and white,
   dithered greys, striped title bars and square controls, and the welcome as a
   window on a dithered desktop. Always light.
+- **Pinstripe**: the early-2000s gel desktop. Pinstriped windows, a
+  brushed-metal toolbar, segmented tabs and blue "lickable" buttons; the
+  default button gently pulses (not with reduced motion on). Always light.
 
 ### Pinned branches
 

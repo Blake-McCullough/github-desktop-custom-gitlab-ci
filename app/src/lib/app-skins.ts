@@ -167,6 +167,23 @@ export const BuiltInSkins: ReadonlyArray<IAppSkin> = [
       text: '#000000',
     },
   },
+  {
+    id: 'pinstripe',
+    name: 'Pinstripe',
+    description:
+      'The early-2000s gel desktop: pinstriped windows, a brushed-metal toolbar and blue “lickable” buttons that gently pulse. Always light.',
+    author: null,
+    mode: 'light',
+    builtIn: true,
+    css: '',
+    preview: {
+      window: '#f4f4f4',
+      toolbar: '#c9c9c9',
+      sidebar: '#e4e9f1',
+      accent: '#3b8ef0',
+      text: '#1a1a1a',
+    },
+  },
 ]
 
 const SelectedKey = 'app-skin'

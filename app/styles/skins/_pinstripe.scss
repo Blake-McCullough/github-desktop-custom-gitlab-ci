@@ -1,0 +1,97 @@
+// Pinstripe style for the main window. See _pinstripe-common.scss.
+@import 'pinstripe-common';
+
+@keyframes ps-pulse {
+  50% {
+    box-shadow: 0 0 10px 2px rgba($ps-blue, 0.55);
+  }
+}
+
+body.skin-pinstripe {
+  .button-component {
+    @include ps-button;
+  }
+
+  .button-component[type='submit'],
+  .button-component-primary {
+    @include ps-button($ps-blue, #fff);
+    text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.3);
+    // The default button gently pulses, as it did then.
+    animation: ps-pulse 1.6s ease-in-out infinite;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+
+  @include skin-menu-bar(linear-gradient(to bottom, #fafafa, #dedede), $ps-text);
+
+  @include skin-toolbar(null, $ps-text, #4a4a4a, rgba(255, 255, 255, 0.35), #fff, $ps-text, 1px solid #8a8a8a) {
+    @include ps-brushed;
+  }
+
+  // Tabs look like a segmented control.
+  @include skin-tabs(transparent, $ps-text, null, #fff, $ps-blue-dark, $ps-blue, #fff, 999px) {
+    .tab-bar.tabs {
+      @include ps-pinstripes;
+      padding: 6px;
+      gap: 0;
+
+      .tab-bar-item {
+        @include ps-gel(#f2f2f2);
+        border: 1px solid #8f8f8f;
+
+        &:first-child {
+          border-radius: 999px 0 0 999px;
+        }
+
+        &:last-child {
+          border-radius: 0 999px 999px 0;
+        }
+
+        &.selected {
+          @include ps-gel($ps-blue);
+          box-shadow: none;
+        }
+      }
+    }
+  }
+
+  @include skin-sidebar(#e4e9f1, $ps-text, #5b6b80, #5b6b80, linear-gradient(to bottom, #5ea2f2, $ps-blue-dark), #fff, 1px solid #a9b4c4) {
+    .repositories-sidebar-group-header {
+      text-transform: uppercase;
+      font-size: 11px;
+    }
+  }
+
+  @include skin-dialog(null, linear-gradient(to bottom, #f1f1f1, #d2d2d2), $ps-text, 1px solid #8f8f8f, 8px) {
+    @include ps-pinstripes;
+
+    .dialog-header {
+      border-bottom: 1px solid #a5a5a5;
+      text-align: center;
+    }
+  }
+
+  @include skin-empty-state(null, rgba(255, 255, 255, 0.85), 1px solid #b5b5b5, 12px) {
+    @include ps-pinstripes;
+
+    > section {
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+    }
+
+    &::before {
+      // A big blue gel orb.
+      content: '';
+      position: absolute;
+      top: 8%;
+      right: 10%;
+      width: 180px;
+      height: 180px;
+      border-radius: 50%;
+      @include ps-gel($ps-blue);
+      box-shadow: 0 12px 30px rgba(27, 95, 199, 0.35);
+      opacity: 0.85;
+    }
+  }
+}

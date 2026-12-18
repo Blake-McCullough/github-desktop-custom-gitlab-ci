@@ -1,0 +1,96 @@
+// Pinstripe style: the early-2000s gel desktop. Pinstriped windows, a
+// brushed-metal toolbar, and blue "lickable" gel buttons.
+@import 'palette';
+@import 'chrome';
+
+$ps-blue: #3b8ef0;
+$ps-blue-dark: #1b5fc7;
+$ps-grey: #e8e8e8;
+$ps-border: #a5a5a5;
+$ps-text: #1a1a1a;
+$ps-font: 'Lucida Grande', 'Helvetica Neue', 'Segoe UI', Arial, sans-serif;
+
+@mixin ps-pinstripes {
+  background-color: #f4f4f4;
+  background-image: repeating-linear-gradient(to bottom, #fff 0 2px, #ececec 2px 4px);
+}
+
+@mixin ps-brushed {
+  background-color: #c9c9c9;
+  background-image: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.12) 0 1px, transparent 1px 3px), linear-gradient(to bottom, #e2e2e2, #b8b8b8);
+}
+
+// A gel capsule: bright highlight on top, glowing colour underneath.
+@mixin ps-gel($color) {
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.35) 45%, transparent 46%), radial-gradient(ellipse at 50% 120%, mix(#fff, $color, 45%) 0%, $color 70%);
+}
+
+@mixin ps-button($color: #f2f2f2, $text: $ps-text) {
+  @include ps-gel($color);
+  color: $text;
+  border: 1px solid mix(#000, $color, 35%);
+  border-radius: 999px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+
+  &:hover:not(:disabled):not([aria-disabled='true']) {
+    @include ps-gel(mix(#fff, $color, 8%));
+    color: $text;
+  }
+
+  &:active:not(:disabled):not([aria-disabled='true']) {
+    @include ps-gel(mix(#000, $color, 15%));
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba($ps-blue, 0.5);
+  }
+
+  &:disabled,
+  &[aria-disabled='true'] {
+    opacity: 0.5;
+  }
+}
+
+body.skin-pinstripe {
+  @include skin-palette(
+    $background: #fff,
+    $panel: $ps-grey,
+    $border: $ps-border,
+    $text: $ps-text,
+    $text-dim: #5e5e5e,
+    $accent: $ps-blue,
+    $accent-text: #fff,
+    $link: $ps-blue-dark,
+    $selection: $ps-blue,
+    $selection-text: #fff,
+    $hover: #dde9f8,
+    $toolbar: #c9c9c9,
+    $toolbar-text: $ps-text,
+    $toolbar-text-dim: #4a4a4a,
+    $menu: #ececec,
+    $menu-text: $ps-text,
+    $font: $ps-font
+  );
+  --border-radius: 6px;
+  --button-border-radius: 999px;
+
+  @include skin-text-fields {
+    border: 1px solid #8f8f8f;
+    border-radius: 3px;
+    background: #fff;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
+
+    &:focus {
+      border-color: $ps-blue;
+      box-shadow: 0 0 0 3px rgba($ps-blue, 0.4);
+      outline: none;
+    }
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @include ps-gel($ps-blue);
+    border-radius: 999px;
+    border: 1px solid $ps-blue-dark;
+  }
+}
