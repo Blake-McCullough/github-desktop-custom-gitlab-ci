@@ -201,6 +201,23 @@ export const BuiltInSkins: ReadonlyArray<IAppSkin> = [
       text: '#000000',
     },
   },
+  {
+    id: 'frutiger-aero',
+    name: 'Frutiger Aero',
+    description:
+      'The late-2000s glassy look: sky and grass, frosted glass panels, glossy aqua buttons and bubbles. Always light.',
+    author: null,
+    mode: 'light',
+    builtIn: true,
+    css: '',
+    preview: {
+      window: '#e3f3fd',
+      toolbar: '#1d78c9',
+      sidebar: '#7cc7f6',
+      accent: '#6cc644',
+      text: '#0e2a40',
+    },
+  },
 ]
 
 const SelectedKey = 'app-skin'

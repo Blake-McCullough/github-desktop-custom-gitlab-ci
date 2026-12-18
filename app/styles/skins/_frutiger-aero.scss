@@ -1,0 +1,84 @@
+// Frutiger Aero style for the main window. See _frutiger-aero-common.scss.
+@import 'frutiger-aero-common';
+
+body.skin-frutiger-aero {
+  .button-component {
+    @include fa-button;
+  }
+
+  .button-component[type='submit'],
+  .button-component-primary {
+    @include fa-button($fa-grass, #fff);
+    text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.25);
+  }
+
+  @include skin-menu-bar(linear-gradient(to bottom, #ffffff, #e6f4fd), $fa-text);
+
+  // Glassy aqua toolbar.
+  @include skin-toolbar(null, #fff, #e2f4ff, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.92), $fa-text, 1px solid rgba(13, 70, 120, 0.35)) {
+    background: linear-gradient(to bottom, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.1) 50%, transparent 51%), linear-gradient(to bottom, #3aa6ee, #1774c4);
+
+    .toolbar-button > button .title {
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    }
+  }
+
+  @include skin-tabs(#eaf6fe, #3d5f78, #fff, $fa-sky-deep, $fa-aqua, linear-gradient(to bottom, #59b8f2, $fa-sky-deep), #fff, 8px);
+
+  @include skin-sidebar(null, $fa-text, $fa-sky-deep, $fa-sky-deep, linear-gradient(to bottom, #59b8f2, $fa-sky-deep), #fff) {
+    @include fa-sky;
+
+    .repositories-sidebar-header .title {
+      color: #fff;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    }
+
+    .repositories-sidebar-group {
+      @include fa-glass(0.5);
+      margin: 0 6px 8px;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+  }
+
+  @include skin-dialog(
+    rgba(244, 251, 255, 0.96),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.9), rgba(214, 238, 253, 0.9)),
+    $fa-sky-deep,
+    1px solid #9cc6e4,
+    12px,
+    0 12px 40px rgba(13, 70, 120, 0.35)
+  );
+
+  // Sky, grass and bubbles.
+  @include skin-empty-state(null, null, null, 16px) {
+    @include fa-sky;
+
+    > section {
+      @include fa-glass(0.6);
+    }
+
+    &::before {
+      // Rolling green hills.
+      content: '';
+      position: absolute;
+      left: -10%;
+      right: -10%;
+      bottom: -40px;
+      height: 32%;
+      background: radial-gradient(ellipse 60% 90% at 30% 100%, #8fdb5c 0%, #5cb83a 60%, transparent 61%), radial-gradient(ellipse 55% 80% at 78% 100%, #a3e46c 0%, #6cc644 60%, transparent 61%);
+    }
+
+    &::after {
+      // Bubbles.
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at 12% 30%, rgba(255, 255, 255, 0.8) 0 3px, rgba(255, 255, 255, 0.25) 4px 22px, transparent 23px),
+        radial-gradient(circle at 85% 55%, rgba(255, 255, 255, 0.8) 0 2px, rgba(255, 255, 255, 0.2) 3px 16px, transparent 17px),
+        radial-gradient(circle at 70% 22%, rgba(255, 255, 255, 0.8) 0 2px, rgba(255, 255, 255, 0.2) 3px 11px, transparent 12px),
+        radial-gradient(circle at 22% 70%, rgba(255, 255, 255, 0.8) 0 2px, rgba(255, 255, 255, 0.2) 3px 14px, transparent 15px);
+    }
+  }
+}

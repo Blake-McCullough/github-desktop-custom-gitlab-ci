@@ -1445,3 +1445,28 @@ body.skin-classic-98 {
     }
   }
 }
+
+/*--------------------------- Frutiger Aero style ----------------------------*/
+@import '../../../styles/skins/frutiger-aero-common';
+
+body.skin-frutiger-aero {
+  @include skin-pipeline(
+    #f4fbff,
+    linear-gradient(to bottom, #3aa6ee, #1774c4),
+    #fff,
+    #e2f4ff,
+    $fa-sky-deep,
+    #fff,
+    $fa-sky-deep,
+    rgba(255, 255, 255, 0.85),
+    #a9cfe9,
+    $fa-text,
+    #7cc7f6,
+    $fa-aqua,
+    10px
+  ) {
+    button {
+      @include fa-button;
+    }
+  }
+}

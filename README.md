@@ -324,6 +324,9 @@ Built-in styles:
 - **Classic 98**: the late-90s desktop. Grey 3D controls, raised toolbar
   buttons with a Start-style repository button, navy title bars, and the
   welcome as a window on a teal desktop. Always light.
+- **Frutiger Aero**: the late-2000s glassy look. Frosted glass groups on a sky,
+  glossy aqua buttons, and green hills and bubbles when you have no
+  repositories. Always light.
 
 ### Pinned branches
 
