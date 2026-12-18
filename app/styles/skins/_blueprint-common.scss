@@ -1,0 +1,97 @@
+// Blueprint style: a technical drawing. White lines on blueprint blue over a
+// grid, everything outlined, labels like dimensions.
+@import 'palette';
+@import 'chrome';
+
+$bp-blue: #0e4a8a;
+$bp-blue-dark: #0a3566;
+$bp-line: #e8f1ff;
+$bp-dim: #9fc0e8;
+$bp-font: 'Architects Daughter', 'Courier New', 'DejaVu Sans Mono', monospace;
+
+@mixin bp-grid {
+  background-color: $bp-blue;
+  background-image: linear-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.16) 1px, transparent 1px),
+    linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  background-size: 50px 50px, 50px 50px, 10px 10px, 10px 10px;
+}
+
+@mixin bp-button {
+  background: transparent;
+  color: $bp-line;
+  border: 1px solid $bp-line;
+  border-radius: 0;
+  box-shadow: none;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-family: $bp-font;
+
+  &:hover:not(:disabled):not([aria-disabled='true']) {
+    background: rgba(255, 255, 255, 0.1);
+    border-style: dashed;
+    color: #fff;
+  }
+
+  &:focus-visible {
+    outline: 1px dashed $bp-line;
+    outline-offset: 3px;
+  }
+
+  &:disabled,
+  &[aria-disabled='true'] {
+    color: $bp-dim;
+    border-color: rgba(255, 255, 255, 0.3);
+  }
+}
+
+body.skin-blueprint {
+  @include skin-palette(
+    $background: $bp-blue,
+    $panel: $bp-blue-dark,
+    $border: rgba(232, 241, 255, 0.45),
+    $text: $bp-line,
+    $text-dim: $bp-dim,
+    $accent: $bp-line,
+    $accent-text: $bp-blue,
+    $link: #fff,
+    $selection: rgba(255, 255, 255, 0.22),
+    $selection-text: #fff,
+    $hover: rgba(255, 255, 255, 0.08),
+    $toolbar: $bp-blue-dark,
+    $toolbar-text: $bp-line,
+    $toolbar-text-dim: $bp-dim,
+    $menu: $bp-blue-dark,
+    $menu-text: $bp-line,
+    $font: $bp-font
+  );
+  --border-radius: 0;
+
+  .octicon,
+  svg.icon {
+    fill: currentColor;
+  }
+
+  @include skin-text-fields {
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid $bp-line;
+    border-radius: 0;
+    color: #fff;
+
+    &:focus {
+      border-bottom-style: dashed;
+      box-shadow: none;
+      outline: none;
+    }
+  }
+
+  ::-webkit-scrollbar {
+    background: $bp-blue-dark;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: transparent;
+    border: 1px solid $bp-line;
+    border-radius: 0;
+  }
+}

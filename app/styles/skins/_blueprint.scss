@@ -1,0 +1,106 @@
+// Blueprint style for the main window. See _blueprint-common.scss.
+@import 'blueprint-common';
+
+// A heading drawn like a dimension: |<--- LABEL --->|
+@mixin bp-dimension {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  &::before,
+  &::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    min-width: 12px;
+    background: currentColor;
+    opacity: 0.6;
+  }
+}
+
+body.skin-blueprint {
+  .button-component,
+  .button-component[type='submit'],
+  .button-component-primary {
+    @include bp-button;
+  }
+
+  @include skin-menu-bar($bp-blue-dark, $bp-line);
+  @include skin-toolbar($bp-blue-dark, $bp-line, $bp-dim, rgba(255, 255, 255, 0.08), $bp-blue, #fff, 1px solid $bp-line) {
+    .toolbar-button + .toolbar-button,
+    .toolbar-dropdown + .toolbar-dropdown,
+    .toolbar-dropdown + .toolbar-button {
+      border-left: 1px dashed rgba(232, 241, 255, 0.4);
+    }
+  }
+  @include skin-tabs(transparent, $bp-dim, transparent, #fff, #fff, rgba(255, 255, 255, 0.15), #fff);
+  @include skin-sidebar(null, $bp-line, #fff, $bp-dim, rgba(255, 255, 255, 0.18), #fff, 1px solid $bp-line) {
+    @include bp-grid;
+
+    .repositories-sidebar-header .title {
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+    }
+
+    .repositories-sidebar-group-header {
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+  }
+
+  .filter-list-group-header,
+  .list-sticky-header {
+    @include bp-dimension;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  @include skin-dialog($bp-blue, transparent, #fff, 1px solid $bp-line, 0, 6px 6px 0 rgba(0, 0, 0, 0.25)) {
+    @include bp-grid;
+
+    .dialog-header {
+      border-bottom: 1px solid $bp-line;
+
+      h1 {
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+      }
+    }
+
+    .dialog-footer {
+      background: transparent;
+      border-top: 1px dashed rgba(232, 241, 255, 0.5);
+    }
+  }
+
+  // The welcome panel drawn as a part with corner marks and a title block.
+  @include skin-empty-state(null, rgba(10, 53, 102, 0.6), 1px solid $bp-line, 0) {
+    @include bp-grid;
+
+    > section {
+      background-image: linear-gradient($bp-line, $bp-line), linear-gradient($bp-line, $bp-line), linear-gradient($bp-line, $bp-line), linear-gradient($bp-line, $bp-line);
+      background-size: 18px 2px, 2px 18px, 18px 2px, 2px 18px;
+      background-position: -1px -1px, -1px -1px, calc(100% + 1px) calc(100% + 1px), calc(100% + 1px) calc(100% + 1px);
+      background-repeat: no-repeat;
+    }
+
+    header h1 {
+      @include bp-dimension;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      font-size: 20px;
+    }
+
+    &::after {
+      content: 'DWG NO. 001  ·  SCALE 1:1  ·  REPOSITORIES';
+      position: absolute;
+      right: 20px;
+      bottom: 16px;
+      padding: 6px 10px;
+      border: 1px solid $bp-line;
+      color: $bp-line;
+      font: 11px/1 $bp-font;
+      letter-spacing: 0.1em;
+    }
+  }
+}

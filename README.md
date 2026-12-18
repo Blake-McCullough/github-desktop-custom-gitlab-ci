@@ -334,6 +334,9 @@ Built-in styles:
 - **Pocket Pixel**: a handheld console's screen. Four shades of green, chunky
   pixel borders, round red main buttons and the welcome in a grey bezel. Always
   light.
+- **Blueprint**: a technical drawing. White lines on blueprint blue over a
+  grid, everything outlined, dimension-style headings and a drawing title
+  block. Always dark.
 
 ### Pinned branches
 

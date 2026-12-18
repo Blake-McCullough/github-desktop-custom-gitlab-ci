@@ -269,6 +269,23 @@ export const BuiltInSkins: ReadonlyArray<IAppSkin> = [
       text: '#0f380f',
     },
   },
+  {
+    id: 'blueprint',
+    name: 'Blueprint',
+    description:
+      'A technical drawing: white lines on blueprint blue over a grid, everything outlined, with dimension-style labels. Always dark.',
+    author: null,
+    mode: 'dark',
+    builtIn: true,
+    css: '',
+    preview: {
+      window: '#0e4a8a',
+      toolbar: '#0a3566',
+      sidebar: '#0e4a8a',
+      accent: '#e8f1ff',
+      text: '#e8f1ff',
+    },
+  },
 ]
 
 const SelectedKey = 'app-skin'
