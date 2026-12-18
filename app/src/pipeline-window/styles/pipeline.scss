@@ -1201,3 +1201,67 @@ body.skin-web-1 {
     stroke: $w1-navy;
   }
 }
+
+/* ----------------------------- Web 2.0 style ------------------------------ */
+@import '../../../styles/skins/web-2-common';
+
+body.skin-web-2 {
+  background: #fff;
+
+  button {
+    @include w2-button;
+  }
+
+  .pipeline-header {
+    @include w2-gloss($w2-sky);
+    color: #fff;
+
+    h1 {
+      color: #fff;
+      text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.25);
+    }
+
+    a,
+    .pipeline-meta,
+    .pipeline-meta * {
+      color: #e8f3ff;
+    }
+  }
+
+  .pipeline-view-switch {
+    background: $w2-page;
+
+    button.selected {
+      @include w2-gloss($w2-sky);
+      color: #fff;
+      text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.2);
+    }
+  }
+
+  .graph-stage-label {
+    color: $w2-sky-dark;
+    font-weight: bold;
+  }
+
+  .graph-job {
+    background: linear-gradient(to bottom, #fff, #f1f6fb);
+    border: 1px solid $w2-border;
+    border-radius: 999px;
+
+    button {
+      border: none;
+      box-shadow: none;
+      background: transparent;
+      text-shadow: none;
+    }
+
+    &.selected {
+      border-color: $w2-sky;
+      box-shadow: 0 0 0 3px rgba($w2-sky, 0.3);
+    }
+  }
+
+  .pipeline-graph-edges .graph-edge {
+    stroke: #9cc3e6;
+  }
+}

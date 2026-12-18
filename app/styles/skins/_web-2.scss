@@ -1,0 +1,199 @@
+// Web 2.0 style for the main window. See _web-2-common.scss.
+@import 'web-2-common';
+
+body.skin-web-2 {
+  .button-component {
+    @include w2-button;
+  }
+
+  .button-component[type='submit'],
+  .button-component-primary {
+    @include w2-primary-button;
+  }
+
+  // ----- Menu bar and toolbar --------------------------------------------
+  #desktop-app-title-bar,
+  #app-menu-bar {
+    background: linear-gradient(to bottom, #fdfeff, #eef3f8);
+  }
+
+  #desktop-app-toolbar {
+    @include w2-gloss($w2-sky);
+    border-bottom: 1px solid $w2-sky-dark;
+    box-shadow: 0 2px 6px rgba(31, 106, 184, 0.25);
+
+    .toolbar-button > .button-component,
+    .toolbar-button > button {
+      background: transparent;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      height: 100%;
+      color: #fff;
+      text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.25);
+
+      &:hover:not(:disabled) {
+        background: rgba(255, 255, 255, 0.18);
+      }
+    }
+
+    .toolbar-dropdown.open > .toolbar-button > button,
+    .toolbar-dropdown.open > .toolbar-button > button:hover:not(:disabled) {
+      background: #fff;
+      color: $w2-text;
+      text-shadow: none;
+
+      .description,
+      .octicon {
+        color: $w2-text;
+        fill: $w2-text;
+      }
+    }
+  }
+
+  // ----- Tabs: rounded glossy tabs ----------------------------------------
+  .tab-bar.tabs {
+    background: $w2-page;
+    padding: 6px 6px 0;
+    gap: 4px;
+    border-bottom: 1px solid $w2-border;
+
+    .tab-bar-item {
+      @include w2-gloss(#e3ebf3);
+      border: 1px solid $w2-border;
+      border-bottom: none;
+      border-radius: 8px 8px 0 0;
+      color: #4b5a6b;
+      font-weight: bold;
+
+      &.selected {
+        background: #fff;
+        color: $w2-sky-dark;
+        box-shadow: inset 0 3px 0 $w2-orange;
+      }
+    }
+  }
+
+  .tab-bar.vertical .tab-bar-item {
+    border-radius: 999px;
+
+    &.selected {
+      @include w2-gloss($w2-sky);
+      color: #fff;
+      text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.2);
+
+      .octicon {
+        fill: #fff;
+      }
+    }
+  }
+
+  // ----- Sidebar: soft cards --------------------------------------------
+  .repositories-sidebar {
+    background: linear-gradient(to bottom, #eaf3fc, #f7fbff 240px);
+    border-right: 1px solid $w2-border;
+
+    .repositories-sidebar-header .title {
+      font-size: 15px;
+      font-weight: bold;
+      color: $w2-sky-dark;
+    }
+
+    .repositories-sidebar-group {
+      margin: 0 6px 8px;
+      background: #fff;
+      border: 1px solid $w2-border;
+      border-radius: 10px;
+      box-shadow: 0 1px 2px rgba(43, 52, 64, 0.08);
+      overflow: hidden;
+    }
+
+    .repositories-sidebar-group-header {
+      @include w2-gloss(#e8f0f8);
+      color: #4b5a6b;
+      font-weight: bold;
+    }
+  }
+
+  .list-item.selected {
+    @include w2-gloss($w2-sky);
+  }
+
+  // ----- Dialogs ------------------------------------------------------------
+  dialog {
+    border: 1px solid #a9bfd4;
+    border-radius: 14px;
+    box-shadow: 0 10px 40px rgba(31, 106, 184, 0.3);
+    overflow: hidden;
+
+    .dialog-header {
+      @include w2-gloss(#dce9f6);
+      border-bottom: 1px solid $w2-border;
+
+      h1 {
+        font-size: 16px;
+        font-weight: bold;
+        color: $w2-sky-dark;
+        text-shadow: 0 1px 0 #fff;
+      }
+    }
+
+    .dialog-footer {
+      background: $w2-page;
+    }
+  }
+
+  #foldout-container .foldout {
+    border-right: 1px solid $w2-border;
+    box-shadow: 4px 0 16px rgba(31, 106, 184, 0.18);
+  }
+
+  .filter-list-group-header,
+  .list-sticky-header {
+    color: $w2-sky-dark;
+    font-weight: bold;
+  }
+
+  // ----- No repositories: reflected headline and a "beta" starburst ------
+  #no-repositories {
+    position: relative;
+    background: radial-gradient(circle at 50% 0%, #ffffff 0%, transparent 60%), linear-gradient(to bottom, #cfe6fb 0%, #f3f8fd 55%, #ffffff 100%);
+
+    > section {
+      position: relative;
+      background: #fff;
+      border: 1px solid $w2-border;
+      border-radius: 16px;
+      box-shadow: 0 8px 30px rgba(31, 106, 184, 0.18);
+      padding: var(--spacing-double);
+    }
+
+    header h1 {
+      font-size: 30px;
+      font-weight: bold;
+      letter-spacing: -0.02em;
+      color: $w2-sky-dark;
+      -webkit-box-reflect: below -6px linear-gradient(transparent 55%, rgba(255, 255, 255, 0.35));
+    }
+
+    > section::after {
+      // A rotated starburst badge.
+      content: 'beta!';
+      position: absolute;
+      top: -18px;
+      right: -18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 74px;
+      height: 74px;
+      color: #fff;
+      font: bold 15px/1 $w2-font;
+      text-shadow: 0 1px 1px rgba(0, 0, 0, 0.3);
+      background: radial-gradient(circle, $w2-orange 52%, transparent 53%), repeating-conic-gradient($w2-orange 0 10deg, transparent 10deg 20deg);
+      border-radius: 50%;
+      transform: rotate(12deg);
+      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.2));
+    }
+  }
+}

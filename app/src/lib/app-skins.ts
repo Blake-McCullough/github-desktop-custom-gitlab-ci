@@ -99,6 +99,23 @@ export const BuiltInSkins: ReadonlyArray<IAppSkin> = [
       text: '#000000',
     },
   },
+  {
+    id: 'web-2',
+    name: 'Web 2.0',
+    description:
+      'The glossy mid-2000s web: shiny pill buttons, rounded cards, sky blue and lime green. Always light.',
+    author: null,
+    mode: 'light',
+    builtIn: true,
+    css: '',
+    preview: {
+      window: '#f3f7fb',
+      toolbar: '#3d8fd9',
+      sidebar: '#eaf3fc',
+      accent: '#7bc142',
+      text: '#2b3440',
+    },
+  },
 ]
 
 const SelectedKey = 'app-skin'

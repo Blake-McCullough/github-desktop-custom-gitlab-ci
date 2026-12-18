@@ -303,6 +303,10 @@ Built-in styles:
   underlined blue links, serif headings, the sidebar on a starfield, and a
   rainbow welcome with an "under construction" band when you have no
   repositories. Always light.
+- **Web 2.0**: the glossy mid-2000s web. Shiny gel pill buttons, a glossy
+  sky-blue toolbar, rounded cards, lime-green buttons, and a reflected
+  headline with a "beta!" starburst when you have no repositories. Always
+  light.
 
 ### Pinned branches
 
