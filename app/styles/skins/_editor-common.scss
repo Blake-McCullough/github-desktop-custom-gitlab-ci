@@ -119,10 +119,28 @@ $sol-blue: #268bd2;
 $sol-cyan: #2aa198;
 $sol-green: #859900;
 
+// Nord.
+$nord0: #2e3440;
+$nord1: #3b4252;
+$nord2: #434c5e;
+$nord3: #4c566a;
+$nord4: #d8dee9;
+$nord6: #eceff4;
+$nord8: #88c0d0;
+$nord9: #81a1c1;
+$nord11: #bf616a;
+$nord13: #ebcb8b;
+$nord14: #a3be8c;
+$nord15: #b48ead;
+
 body.skin-solarized.theme-light {
   @include editor-base($sol-base3, $sol-base2, #e4dcc3, $sol-base00, $sol-base1, $sol-blue, #fff, $sol-blue, $sol-green, $sol-red, $sol-yellow, $sol-violet, #d9d1b8);
 }
 
 body.skin-solarized.theme-dark {
   @include editor-base($sol-base03, $sol-base02, #0d4552, $sol-base0, $sol-base01, $sol-blue, #fff, $sol-cyan, $sol-green, $sol-red, $sol-yellow, $sol-violet, #0f4a57);
+}
+
+body.skin-nord {
+  @include editor-base($nord0, $nord1, $nord2, $nord6, $nord4, $nord8, $nord0, $nord8, $nord14, $nord11, $nord13, $nord15, $nord3);
 }

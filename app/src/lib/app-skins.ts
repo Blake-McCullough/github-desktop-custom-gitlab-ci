@@ -354,6 +354,23 @@ export const BuiltInSkins: ReadonlyArray<IAppSkin> = [
       text: '#657b83',
     },
   },
+  {
+    id: 'nord',
+    name: 'Nord',
+    description:
+      'The Nord colour scheme: calm arctic blues and frost. Always dark.',
+    author: null,
+    mode: 'dark',
+    builtIn: true,
+    css: '',
+    preview: {
+      window: '#2e3440',
+      toolbar: '#3b4252',
+      sidebar: '#3b4252',
+      accent: '#88c0d0',
+      text: '#eceff4',
+    },
+  },
 ]
 
 const SelectedKey = 'app-skin'

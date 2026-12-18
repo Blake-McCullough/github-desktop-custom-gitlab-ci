@@ -346,6 +346,7 @@ Built-in styles:
   on as a note. Always light.
 - **Solarized**: the Solarized colour scheme, light or dark following the Theme
   setting.
+- **Nord**: the Nord colour scheme's arctic blues. Always dark.
 
 ### Pinned branches
 

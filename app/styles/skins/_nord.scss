@@ -1,0 +1,6 @@
+// Nord style for the main window. See _editor-common.scss.
+@import 'editor-common';
+
+body.skin-nord {
+  @include editor-window($nord0, $nord1, $nord2, $nord6, $nord4, $nord8, $nord0, $nord3);
+}

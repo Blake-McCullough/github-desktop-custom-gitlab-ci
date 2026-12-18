@@ -1560,3 +1560,8 @@ body.skin-solarized.theme-light {
 body.skin-solarized.theme-dark {
   @include editor-pipeline($sol-base03, $sol-base02, #0d4552, $sol-base0, $sol-base01, $sol-blue, #fff, #0f4a57);
 }
+
+/*-------------------------------- Nord style --------------------------------*/
+body.skin-nord {
+  @include editor-pipeline($nord0, $nord1, $nord2, $nord6, $nord4, $nord8, $nord0, $nord3);
+}
