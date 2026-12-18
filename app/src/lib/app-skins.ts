@@ -371,6 +371,23 @@ export const BuiltInSkins: ReadonlyArray<IAppSkin> = [
       text: '#eceff4',
     },
   },
+  {
+    id: 'dracula',
+    name: 'Dracula',
+    description:
+      'The Dracula colour scheme: purple, pink and green on a dark night. Always dark.',
+    author: null,
+    mode: 'dark',
+    builtIn: true,
+    css: '',
+    preview: {
+      window: '#282a36',
+      toolbar: '#21222c',
+      sidebar: '#21222c',
+      accent: '#bd93f9',
+      text: '#f8f8f2',
+    },
+  },
 ]
 
 const SelectedKey = 'app-skin'

@@ -133,6 +133,19 @@ $nord13: #ebcb8b;
 $nord14: #a3be8c;
 $nord15: #b48ead;
 
+// Dracula.
+$dr-bg: #282a36;
+$dr-current: #44475a;
+$dr-fg: #f8f8f2;
+$dr-comment: #6272a4;
+$dr-cyan: #8be9fd;
+$dr-green: #50fa7b;
+$dr-pink: #ff79c6;
+$dr-purple: #bd93f9;
+$dr-red: #ff5555;
+$dr-yellow: #f1fa8c;
+$dr-panel: #21222c;
+
 body.skin-solarized.theme-light {
   @include editor-base($sol-base3, $sol-base2, #e4dcc3, $sol-base00, $sol-base1, $sol-blue, #fff, $sol-blue, $sol-green, $sol-red, $sol-yellow, $sol-violet, #d9d1b8);
 }
@@ -143,4 +156,8 @@ body.skin-solarized.theme-dark {
 
 body.skin-nord {
   @include editor-base($nord0, $nord1, $nord2, $nord6, $nord4, $nord8, $nord0, $nord8, $nord14, $nord11, $nord13, $nord15, $nord3);
+}
+
+body.skin-dracula {
+  @include editor-base($dr-bg, $dr-panel, $dr-current, $dr-fg, $dr-comment, $dr-purple, $dr-bg, $dr-cyan, $dr-green, $dr-red, $dr-yellow, $dr-pink, #343746);
 }

@@ -347,6 +347,7 @@ Built-in styles:
 - **Solarized**: the Solarized colour scheme, light or dark following the Theme
   setting.
 - **Nord**: the Nord colour scheme's arctic blues. Always dark.
+- **Dracula**: the Dracula colour scheme's purple, pink and green. Always dark.
 
 ### Pinned branches
 

@@ -1565,3 +1565,8 @@ body.skin-solarized.theme-dark {
 body.skin-nord {
   @include editor-pipeline($nord0, $nord1, $nord2, $nord6, $nord4, $nord8, $nord0, $nord3);
 }
+
+/*------------------------------ Dracula style -------------------------------*/
+body.skin-dracula {
+  @include editor-pipeline($dr-bg, $dr-panel, $dr-current, $dr-fg, $dr-comment, $dr-purple, $dr-bg, #343746);
+}

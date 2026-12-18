@@ -1,0 +1,12 @@
+// Dracula style for the main window. See _editor-common.scss.
+@import 'editor-common';
+
+body.skin-dracula {
+  @include editor-window($dr-bg, $dr-panel, $dr-current, $dr-fg, $dr-comment, $dr-purple, $dr-bg, #343746);
+
+  // A touch of Dracula's pink on headings.
+  .repositories-sidebar .repositories-sidebar-header .title,
+  dialog .dialog-header h1 {
+    color: $dr-pink;
+  }
+}
