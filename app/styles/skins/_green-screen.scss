@@ -1,0 +1,6 @@
+// Green Screen style for the main window. See _terminal-common.scss.
+@import 'terminal-common';
+
+body.skin-green-screen {
+  @include term-window($term-green);
+}

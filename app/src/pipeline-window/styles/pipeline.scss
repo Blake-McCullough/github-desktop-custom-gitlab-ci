@@ -1470,3 +1470,10 @@ body.skin-frutiger-aero {
     }
   }
 }
+
+/*---------------------------- Green Screen style ----------------------------*/
+@import '../../../styles/skins/terminal-common';
+
+body.skin-green-screen {
+  @include term-pipeline($term-green);
+}

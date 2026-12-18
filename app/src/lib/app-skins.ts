@@ -218,6 +218,23 @@ export const BuiltInSkins: ReadonlyArray<IAppSkin> = [
       text: '#0e2a40',
     },
   },
+  {
+    id: 'green-screen',
+    name: 'Green Screen',
+    description:
+      'An old terminal: glowing green phosphor on black, scan lines, monospace everywhere and a blinking block cursor. Always dark.',
+    author: null,
+    mode: 'dark',
+    builtIn: true,
+    css: '',
+    preview: {
+      window: '#000000',
+      toolbar: '#000000',
+      sidebar: '#000000',
+      accent: '#33ff66',
+      text: '#33ff66',
+    },
+  },
 ]
 
 const SelectedKey = 'app-skin'

@@ -327,6 +327,9 @@ Built-in styles:
 - **Frutiger Aero**: the late-2000s glassy look. Frosted glass groups on a sky,
   glossy aqua buttons, and green hills and bubbles when you have no
   repositories. Always light.
+- **Green Screen**: an old terminal. Green phosphor glow on black, scan lines,
+  monospace everywhere, inverse-video buttons and a blinking block cursor.
+  Always dark.
 
 ### Pinned branches
 

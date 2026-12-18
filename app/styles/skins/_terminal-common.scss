@@ -1,0 +1,205 @@
+// Terminal styles: phosphor text on black, scan lines, a block cursor and
+// monospace everywhere. One set of mixins, one phosphor colour per style.
+@import 'palette';
+@import 'chrome';
+
+$term-font: 'IBM Plex Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', 'Courier New', monospace;
+
+@mixin term-glow($color) {
+  text-shadow: 0 0 2px rgba($color, 0.9), 0 0 8px rgba($color, 0.45);
+}
+
+@mixin term-scanlines($color) {
+  background-image: repeating-linear-gradient(to bottom, rgba($color, 0.06) 0 1px, transparent 1px 3px);
+}
+
+@mixin term-button($color) {
+  background: transparent;
+  color: $color;
+  border: 1px solid rgba($color, 0.7);
+  border-radius: 0;
+  box-shadow: none;
+  font-family: $term-font;
+  @include term-glow($color);
+
+  &:hover:not(:disabled):not([aria-disabled='true']) {
+    // Inverse video.
+    background: $color;
+    color: #000;
+    text-shadow: none;
+  }
+
+  &:focus-visible {
+    outline: 1px dashed $color;
+    outline-offset: 2px;
+  }
+
+  &:disabled,
+  &[aria-disabled='true'] {
+    color: rgba($color, 0.4);
+    border-color: rgba($color, 0.3);
+    text-shadow: none;
+  }
+}
+
+// Everything a terminal style sets on the whole app.
+@mixin term-base($color) {
+  $dim: mix(#000, $color, 45%);
+  @include skin-palette(
+    $background: #000,
+    $panel: #050805,
+    $border: $dim,
+    $text: $color,
+    $text-dim: mix(#000, $color, 25%),
+    $accent: $color,
+    $accent-text: #000,
+    $link: $color,
+    $selection: $color,
+    $selection-text: #000,
+    $hover: rgba($color, 0.1),
+    $toolbar: #000,
+    $toolbar-text: $color,
+    $toolbar-text-dim: mix(#000, $color, 25%),
+    $menu: #000,
+    $menu-text: $color,
+    $font: $term-font
+  );
+  --font-family-monospace: #{$term-font};
+  --border-radius: 0;
+  --status-success-color: #{$color};
+  --status-error-color: #{$color};
+  --status-pending-color: #{$color};
+  --diff-add-background-color: #{rgba($color, 0.08)};
+  --diff-delete-background-color: #{rgba($color, 0.03)};
+
+  @include term-glow($color);
+  caret-color: $color;
+
+  .octicon,
+  svg.icon {
+    fill: $color;
+  }
+
+  @include skin-text-fields {
+    background: #000;
+    border: 1px solid $dim;
+    border-radius: 0;
+    color: $color;
+    caret-shape: block;
+
+    &:focus {
+      border-color: $color;
+      box-shadow: 0 0 6px rgba($color, 0.4);
+      outline: none;
+    }
+  }
+
+  ::-webkit-scrollbar {
+    background: #000;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: $dim;
+    border-radius: 0;
+  }
+}
+
+// The main window for a terminal style.
+@mixin term-window($color) {
+  $dim: mix(#000, $color, 45%);
+
+  .button-component,
+  .button-component[type='submit'],
+  .button-component-primary {
+    @include term-button($color);
+  }
+
+  @include skin-menu-bar(#000, $color);
+  @include skin-toolbar(#000, $color, mix(#000, $color, 25%), rgba($color, 0.12), $color, #000, 1px solid $dim) {
+    @include term-scanlines($color);
+  }
+  @include skin-tabs(#000, mix(#000, $color, 25%), #000, $color, $color, $color, #000);
+  @include skin-sidebar(#000, $color, $color, $color, $color, #000, 1px solid $dim) {
+    @include term-scanlines($color);
+
+    .repositories-sidebar-group-header::before {
+      content: '> ';
+    }
+  }
+  @include skin-dialog(#000, #000, $color, 1px solid $color, 0, 0 0 20px rgba($color, 0.25)) {
+    .dialog-header {
+      border-bottom: 1px dashed $dim;
+
+      h1::before {
+        content: '$ ';
+      }
+    }
+
+    .dialog-footer {
+      border-top: 1px dashed $dim;
+    }
+  }
+
+  // A slightly curved, vignetted screen with a blinking cursor.
+  @include skin-empty-state(radial-gradient(ellipse at center, #071007 0%, #000 75%), #000, 1px solid $color, 0) {
+    @include term-scanlines($color);
+
+    > section {
+      box-shadow: 0 0 24px rgba($color, 0.2);
+    }
+
+    header h1::after {
+      content: '';
+      display: inline-block;
+      width: 0.6em;
+      height: 1em;
+      margin-left: 4px;
+      vertical-align: -0.1em;
+      background: $color;
+      animation: term-blink 1s steps(1) infinite;
+
+      @media (prefers-reduced-motion: reduce) {
+        animation: none;
+      }
+    }
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      box-shadow: inset 0 0 120px rgba(0, 0, 0, 0.9);
+      border-radius: 18px / 24px;
+    }
+  }
+}
+
+@keyframes term-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+// The pipeline window for a terminal style.
+@mixin term-pipeline($color) {
+  $dim: mix(#000, $color, 45%);
+  @include skin-pipeline(#000, #000, $color, mix(#000, $color, 25%), $color, #000, $color, #000, $dim, $color, $dim, $color, 0) {
+    button {
+      @include term-button($color);
+    }
+
+    .pipeline-header {
+      border-bottom: 1px dashed $dim;
+    }
+
+    .pipeline-view-switch button.selected {
+      text-shadow: none;
+    }
+  }
+}
+
+$term-green: #33ff66;
+
+body.skin-green-screen {
+  @include term-base($term-green);
+}
