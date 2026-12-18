@@ -1,0 +1,99 @@
+// Winter style for the main window. See _winter-common.scss.
+@import 'winter-common';
+
+@keyframes wi-snowfall {
+  from {
+    background-position: 0 0, 0 0;
+  }
+  to {
+    background-position: 0 240px, 40px 480px;
+  }
+}
+
+body.skin-winter {
+  .button-component {
+    @include wi-button;
+  }
+
+  .button-component[type='submit'],
+  .button-component-primary {
+    @include wi-button($wi-blue, #fff);
+    background: linear-gradient(to bottom, #4a9ad4, $wi-blue);
+    border-color: $wi-deep;
+
+    &:hover:not(:disabled):not([aria-disabled='true']) {
+      background: linear-gradient(to bottom, #5fa9df, #3a8cc8);
+      color: #fff;
+    }
+  }
+
+  @include skin-menu-bar(#f2f8fc, $wi-ink);
+  @include skin-toolbar(null, #fff, #cfe7f5, rgba(255, 255, 255, 0.12), #fff, $wi-ink) {
+    background-color: $wi-deep;
+    @include wi-snow;
+    background-size: 240px 240px;
+    // Icicles along the bottom edge.
+    position: relative;
+
+    &::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -8px;
+      height: 8px;
+      background: linear-gradient(to bottom right, $wi-deep 50%, transparent 50%) 0 0 / 12px 8px repeat-x, linear-gradient(to bottom left, $wi-deep 50%, transparent 50%) 6px 0 / 12px 8px repeat-x;
+      pointer-events: none;
+      z-index: 1;
+    }
+  }
+  @include skin-tabs($wi-ice, #557189, #fff, $wi-deep, $wi-blue, $wi-blue, #fff, 8px);
+  @include skin-sidebar(linear-gradient(to bottom, #dcefff, #f4faff), $wi-ink, $wi-deep, $wi-deep, $wi-blue, #fff, 1px solid #bcd9ea) {
+    .repositories-sidebar-group {
+      @include wi-frost(0.65);
+      margin: 0 6px 8px;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .repositories-sidebar-header .title::after {
+      content: ' \2744';
+      color: $wi-blue;
+    }
+  }
+  @include skin-dialog(rgba(247, 251, 254, 0.97), linear-gradient(to bottom, #fff, #e2f0f9), $wi-deep, 1px solid #a9cde4, 12px, 0 12px 40px rgba(27, 79, 122, 0.3));
+
+  // Snow falling over a pale sky and a snowdrift.
+  @include skin-empty-state(null, null, null, 14px) {
+    background: linear-gradient(to bottom, #9cc9e8 0%, #d8edf9 60%, #f7fbfe 100%);
+
+    > section {
+      @include wi-frost(0.7);
+    }
+
+    &::before {
+      // Snowdrifts.
+      content: '';
+      position: absolute;
+      left: -10%;
+      right: -10%;
+      bottom: -30px;
+      height: 22%;
+      background: radial-gradient(ellipse 50% 90% at 25% 100%, #fff 0%, #f1f8fd 60%, transparent 61%), radial-gradient(ellipse 60% 80% at 75% 100%, #fff 0%, #eaf5fc 60%, transparent 61%);
+    }
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      @include wi-snow;
+      background-size: 240px 240px, 240px 240px, 240px 240px, 240px 240px, 240px 240px, 360px 360px, 360px 360px;
+      animation: wi-snowfall 12s linear infinite;
+
+      @media (prefers-reduced-motion: reduce) {
+        animation: none;
+      }
+    }
+  }
+}

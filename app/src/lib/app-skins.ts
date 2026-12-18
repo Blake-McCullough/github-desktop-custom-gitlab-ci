@@ -388,6 +388,23 @@ export const BuiltInSkins: ReadonlyArray<IAppSkin> = [
       text: '#f8f8f2',
     },
   },
+  {
+    id: 'winter',
+    name: 'Winter',
+    description:
+      'Icy blue and white, frosted glass groups, icicles under the toolbar and snow falling when you have no repositories. Always light.',
+    author: null,
+    mode: 'light',
+    builtIn: true,
+    css: '',
+    preview: {
+      window: '#f7fbfe',
+      toolbar: '#1b4f7a',
+      sidebar: '#dcefff',
+      accent: '#2f7fb8',
+      text: '#17324a',
+    },
+  },
 ]
 
 const SelectedKey = 'app-skin'

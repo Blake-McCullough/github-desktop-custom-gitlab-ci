@@ -348,6 +348,9 @@ Built-in styles:
   setting.
 - **Nord**: the Nord colour scheme's arctic blues. Always dark.
 - **Dracula**: the Dracula colour scheme's purple, pink and green. Always dark.
+- **Winter**: icy blue and white, frosted glass groups, icicles under the
+  toolbar, and snow falling over drifts when you have no repositories (still
+  with reduced motion on). Always light.
 
 ### Pinned branches
 

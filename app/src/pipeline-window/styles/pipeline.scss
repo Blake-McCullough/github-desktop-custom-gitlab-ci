@@ -1570,3 +1570,14 @@ body.skin-nord {
 body.skin-dracula {
   @include editor-pipeline($dr-bg, $dr-panel, $dr-current, $dr-fg, $dr-comment, $dr-purple, $dr-bg, #343746);
 }
+
+/*------------------------------- Winter style -------------------------------*/
+@import '../../../styles/skins/winter-common';
+
+body.skin-winter {
+  @include skin-pipeline(#f7fbfe, $wi-deep, #fff, #cfe7f5, $wi-blue, #fff, $wi-deep, #fff, #bcd9ea, $wi-ink, #9cc9e8, $wi-blue, 10px) {
+    button {
+      @include wi-button;
+    }
+  }
+}
