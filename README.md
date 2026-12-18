@@ -351,6 +351,9 @@ Built-in styles:
 - **Winter**: icy blue and white, frosted glass groups, icicles under the
   toolbar, and snow falling over drifts when you have no repositories (still
   with reduced motion on). Always light.
+- **Halloween**: dusky purple and pumpkin orange, pumpkins on the sidebar's
+  groups, and a full moon with flapping bats when you have no repositories.
+  Always dark.
 
 ### Pinned branches
 

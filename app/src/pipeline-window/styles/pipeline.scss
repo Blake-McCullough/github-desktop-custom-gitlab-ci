@@ -1581,3 +1581,28 @@ body.skin-winter {
     }
   }
 }
+
+/*----------------------------- Halloween style ------------------------------*/
+@import '../../../styles/skins/halloween-common';
+
+body.skin-halloween {
+  @include skin-pipeline(
+    $hw-night,
+    linear-gradient(to bottom, #1d1230, #0f0a18),
+    $hw-orange-light,
+    $hw-text-dim,
+    $hw-orange,
+    $hw-night,
+    $hw-orange-light,
+    $hw-panel,
+    #4a3566,
+    $hw-text,
+    $hw-purple,
+    $hw-orange,
+    8px
+  ) {
+    button {
+      @include hw-button;
+    }
+  }
+}

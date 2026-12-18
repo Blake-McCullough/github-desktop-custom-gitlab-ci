@@ -1,0 +1,81 @@
+// Halloween style: dusky purple and pumpkin orange, a full moon and bats.
+@import 'palette';
+@import 'chrome';
+
+$hw-night: #160f22;
+$hw-panel: #22182f;
+$hw-panel-alt: #2c2040;
+$hw-orange: #ff7a1a;
+$hw-orange-light: #ffb15c;
+$hw-green: #8fe04a;
+$hw-purple: #8c5bd6;
+$hw-text: #f6ecdf;
+$hw-text-dim: #b7a6c9;
+$hw-font: 'Trebuchet MS', 'Segoe UI', Arial, sans-serif;
+
+// A small bat, drawn as SVG.
+$hw-bat: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 32'><path fill='%23000' d='M32 10c2-4 4-6 4-6l1 5c4-1 6 0 8 2 3-5 9-7 19-5-6 3-8 8-8 14-4-3-9-3-12 1-3-2-6-2-9 1-1-2-2-3-3-3s-2 1-3 3c-3-3-6-3-9-1-3-4-8-4-12-1 0-6-2-11-8-14 10-2 16 0 19 5 2-2 4-3 8-2l1-5s2 2 4 6z'/></svg>";
+
+@mixin hw-button($fill: $hw-panel-alt, $text: $hw-text) {
+  background: $fill;
+  color: $text;
+  border: 1px solid $hw-orange;
+  border-radius: 8px;
+  box-shadow: 0 0 6px rgba(255, 122, 26, 0.25);
+
+  &:hover:not(:disabled):not([aria-disabled='true']) {
+    background: $hw-orange;
+    color: $hw-night;
+    box-shadow: 0 0 12px rgba(255, 122, 26, 0.6);
+  }
+
+  &:focus-visible {
+    outline: 2px dashed $hw-green;
+    outline-offset: 2px;
+  }
+
+  &:disabled,
+  &[aria-disabled='true'] {
+    opacity: 0.45;
+  }
+}
+
+body.skin-halloween {
+  @include skin-palette(
+    $background: $hw-night,
+    $panel: $hw-panel,
+    $border: #3e2c55,
+    $text: $hw-text,
+    $text-dim: $hw-text-dim,
+    $accent: $hw-orange,
+    $accent-text: $hw-night,
+    $link: $hw-orange-light,
+    $selection: $hw-purple,
+    $selection-text: #fff,
+    $hover: rgba(255, 122, 26, 0.1),
+    $toolbar: #0f0a18,
+    $toolbar-text: $hw-orange-light,
+    $toolbar-text-dim: $hw-text-dim,
+    $menu: #0f0a18,
+    $menu-text: $hw-text,
+    $font: $hw-font
+  );
+  --status-success-color: #{$hw-green};
+
+  @include skin-text-fields {
+    background: #0f0a18;
+    border: 1px solid #4a3566;
+    color: $hw-text;
+
+    &:focus {
+      border-color: $hw-orange;
+      box-shadow: 0 0 8px rgba(255, 122, 26, 0.4);
+      outline: none;
+    }
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: $hw-orange;
+    border-radius: 6px;
+  }
+}

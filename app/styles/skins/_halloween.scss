@@ -1,0 +1,77 @@
+// Halloween style for the main window. See _halloween-common.scss.
+@import 'halloween-common';
+
+@keyframes hw-flap {
+  50% {
+    transform: translateY(-6px) scaleX(0.92);
+  }
+}
+
+body.skin-halloween {
+  .button-component {
+    @include hw-button;
+  }
+
+  .button-component[type='submit'],
+  .button-component-primary {
+    @include hw-button($hw-orange, $hw-night);
+    font-weight: bold;
+
+    &:hover:not(:disabled):not([aria-disabled='true']) {
+      background: $hw-orange-light;
+    }
+  }
+
+  @include skin-menu-bar(#0f0a18, $hw-text);
+  @include skin-toolbar(null, $hw-orange-light, $hw-text-dim, rgba(255, 122, 26, 0.12), $hw-panel, $hw-text, 2px solid $hw-orange) {
+    background: linear-gradient(to bottom, #1d1230, #0f0a18);
+  }
+  @include skin-tabs($hw-night, $hw-text-dim, $hw-night, $hw-orange-light, $hw-orange, $hw-purple, #fff, 8px);
+  @include skin-sidebar(linear-gradient(to bottom, #1d1230, $hw-night), $hw-text, $hw-orange, $hw-orange-light, $hw-purple, #fff, 1px solid #3e2c55) {
+    .repositories-sidebar-group-header::before {
+      content: '\1F383  ';
+    }
+  }
+  @include skin-dialog($hw-panel, linear-gradient(to bottom, #2c1d42, $hw-panel), $hw-orange-light, 1px solid $hw-orange, 10px, 0 0 30px rgba(255, 122, 26, 0.25));
+
+  // A full moon, bats, and a dark hill.
+  @include skin-empty-state(null, rgba(34, 24, 47, 0.92), 1px solid $hw-orange, 12px) {
+    background: radial-gradient(circle at 80% 22%, #fff6d8 0 60px, rgba(255, 220, 150, 0.35) 61px 80px, transparent 140px), linear-gradient(to bottom, #2b1648 0%, #160f22 70%);
+
+    > section {
+      box-shadow: 0 0 30px rgba(255, 122, 26, 0.25);
+    }
+
+    header h1 {
+      color: $hw-orange;
+      text-shadow: 0 0 10px rgba(255, 122, 26, 0.6);
+    }
+
+    &::before {
+      // Bats near the moon.
+      content: '';
+      position: absolute;
+      right: 12%;
+      top: 10%;
+      width: 220px;
+      height: 120px;
+      background: url($hw-bat) 0 40px / 48px 24px no-repeat, url($hw-bat) 90px 0 / 64px 32px no-repeat, url($hw-bat) 170px 70px / 40px 20px no-repeat;
+      animation: hw-flap 1.6s ease-in-out infinite;
+
+      @media (prefers-reduced-motion: reduce) {
+        animation: none;
+      }
+    }
+
+    &::after {
+      // A hill along the bottom.
+      content: '';
+      position: absolute;
+      left: -10%;
+      right: -10%;
+      bottom: -40px;
+      height: 25%;
+      background: radial-gradient(ellipse 70% 100% at 40% 100%, #07040c 0%, #07040c 60%, transparent 61%);
+    }
+  }
+}

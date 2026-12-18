@@ -405,6 +405,23 @@ export const BuiltInSkins: ReadonlyArray<IAppSkin> = [
       text: '#17324a',
     },
   },
+  {
+    id: 'halloween',
+    name: 'Halloween',
+    description:
+      'Dusky purple and pumpkin orange, with a full moon and bats when you have no repositories. Always dark.',
+    author: null,
+    mode: 'dark',
+    builtIn: true,
+    css: '',
+    preview: {
+      window: '#160f22',
+      toolbar: '#0f0a18',
+      sidebar: '#1d1230',
+      accent: '#ff7a1a',
+      text: '#f6ecdf',
+    },
+  },
 ]
 
 const SelectedKey = 'app-skin'
