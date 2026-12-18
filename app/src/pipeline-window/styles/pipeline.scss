@@ -1397,3 +1397,18 @@ body.skin-scene {
     stroke: $sc-pink;
   }
 }
+
+/*--------------------------- Monochrome '84 style ---------------------------*/
+@import '../../../styles/skins/monochrome-84-common';
+
+body.skin-monochrome-84 {
+  @include skin-pipeline(#fff, #fff, #000, #444, #000, #fff, #000, #fff, #000, #000, #000, #000, 6px) {
+    button {
+      @include m84-button;
+    }
+
+    .pipeline-header {
+      border-bottom: 2px solid #000;
+    }
+  }
+}

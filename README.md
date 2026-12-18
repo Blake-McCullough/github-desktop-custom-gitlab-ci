@@ -315,6 +315,9 @@ Built-in styles:
 - **Scene**: a mid-2000s scene profile page. Hot pink and electric blue on
   black, glitter, checkerboard strips, hearts, and zebra print behind the
   welcome when you have no repositories. Always dark.
+- **Monochrome '84**: the first graphical desktops. Pure black and white,
+  dithered greys, striped title bars and square controls, and the welcome as a
+  window on a dithered desktop. Always light.
 
 ### Pinned branches
 

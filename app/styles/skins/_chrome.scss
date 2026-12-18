@@ -1,0 +1,270 @@
+// Shared building blocks for theme styles: each mixin restyles one part of
+// the window from a few values, so a style only has to describe what makes
+// it different. Use them inside a `body.skin-<id>` block.
+
+// The in-app menu bar (Windows and Linux).
+@mixin skin-menu-bar($background, $text) {
+  #desktop-app-title-bar,
+  #app-menu-bar {
+    background: $background;
+    color: $text;
+  }
+
+  #app-menu-bar .toolbar-dropdown:not(.open) > .toolbar-button > button {
+    color: $text;
+  }
+}
+
+// The toolbar along the top, with flat buttons on its background.
+// $open-background/$open-text style a drop-down while it's open.
+@mixin skin-toolbar($background, $text, $text-dim, $hover, $open-background, $open-text, $border: none) {
+  #desktop-app-toolbar {
+    background: $background;
+    border-bottom: $border;
+
+    .toolbar-button > .button-component,
+    .toolbar-button > button {
+      background: transparent;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      height: 100%;
+      color: $text;
+      text-shadow: none;
+
+      .title {
+        color: $text;
+      }
+
+      .description {
+        color: $text-dim;
+      }
+
+      .octicon {
+        color: $text;
+        fill: $text;
+      }
+
+      &:hover:not(:disabled) {
+        background: $hover;
+      }
+    }
+
+    .toolbar-dropdown.open > .toolbar-button > button,
+    .toolbar-dropdown.open > .toolbar-button > button:hover:not(:disabled) {
+      background: $open-background;
+      color: $open-text;
+
+      .title,
+      .description,
+      .octicon {
+        color: $open-text;
+        fill: $open-text;
+      }
+    }
+
+    @content;
+  }
+}
+
+// Horizontal tabs (Changes/History and the like) and the vertical tabs in
+// Options.
+@mixin skin-tabs($background, $text, $selected-background, $selected-text, $indicator, $vertical-selected-background: $indicator, $vertical-selected-text: $selected-text, $radius: 0) {
+  .tab-bar.tabs {
+    background: $background;
+
+    .tab-bar-item {
+      color: $text;
+
+      &.selected {
+        background: $selected-background;
+        color: $selected-text;
+        border-bottom-color: $indicator;
+        box-shadow: inset 0 -2px 0 $indicator;
+      }
+    }
+  }
+
+  .tab-bar.vertical .tab-bar-item {
+    border-radius: $radius;
+
+    &.selected {
+      background: $vertical-selected-background;
+      color: $vertical-selected-text;
+
+      .octicon {
+        fill: $vertical-selected-text;
+      }
+    }
+  }
+
+  @content;
+}
+
+// The repositories sidebar and its groups.
+@mixin skin-sidebar($background, $text, $heading, $group-heading, $selected-background, $selected-text, $border: null) {
+  .repositories-sidebar {
+    background: $background;
+    color: $text;
+    @if $border != null {
+      border-right: $border;
+    }
+
+    .repositories-sidebar-header .title {
+      color: $heading;
+      font-weight: bold;
+    }
+
+    .repositories-sidebar-group-header {
+      color: $group-heading;
+      font-weight: bold;
+    }
+
+    .repositories-sidebar-item {
+      color: $text;
+
+      &.selected {
+        background: $selected-background;
+        color: $selected-text;
+      }
+    }
+
+    @content;
+  }
+
+  .list-item.selected {
+    background: $selected-background;
+    color: $selected-text;
+  }
+}
+
+// Dialogs: the window, its title bar and footer.
+@mixin skin-dialog($background, $header-background, $header-text, $border, $radius: 6px, $shadow: 0 8px 30px rgba(0, 0, 0, 0.35), $footer-background: $background) {
+  dialog {
+    background: $background;
+    border: $border;
+    border-radius: $radius;
+    box-shadow: $shadow;
+    overflow: hidden;
+
+    .dialog-header {
+      background: $header-background;
+      border-bottom: none;
+
+      h1 {
+        color: $header-text;
+      }
+
+      svg.icon {
+        fill: $header-text;
+      }
+    }
+
+    .dialog-content {
+      background: transparent;
+    }
+
+    .dialog-footer {
+      background: $footer-background;
+    }
+
+    @content;
+  }
+
+  #foldout-container .foldout {
+    background: $background;
+  }
+}
+
+// The "no repositories" screen: a background, and the welcome panel kept
+// above any decoration drawn with ::before/::after.
+@mixin skin-empty-state($background, $panel-background, $panel-border, $radius: 8px) {
+  #no-repositories {
+    position: relative;
+    overflow: hidden;
+    background: $background;
+
+    > section {
+      position: relative;
+      z-index: 1;
+      background: $panel-background;
+      border: $panel-border;
+      border-radius: $radius;
+      padding: var(--spacing-double);
+    }
+
+    @content;
+  }
+}
+
+// The pipeline window. Put button styles in the content block.
+@mixin skin-pipeline(
+  $page,
+  $header-background,
+  $header-text,
+  $meta-text,
+  $selected-tab-background,
+  $selected-tab-text,
+  $stage,
+  $job-background,
+  $job-border,
+  $job-text,
+  $edge,
+  $selected-job,
+  $job-radius: 6px
+) {
+  background: $page;
+
+  .pipeline-header {
+    background: $header-background;
+    color: $header-text;
+
+    h1 {
+      color: $header-text;
+    }
+
+    a,
+    .pipeline-meta,
+    .pipeline-meta * {
+      color: $meta-text;
+    }
+
+    .status-badge {
+      text-shadow: none;
+    }
+  }
+
+  .pipeline-view-switch button.selected {
+    background: $selected-tab-background;
+    color: $selected-tab-text;
+  }
+
+  .graph-stage-label {
+    color: $stage;
+  }
+
+  .graph-job {
+    background: $job-background;
+    border: 1px solid $job-border;
+    border-radius: $job-radius;
+
+    button {
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      color: $job-text;
+      text-shadow: none;
+    }
+
+    &.selected {
+      border-color: $selected-job;
+      box-shadow: 0 0 0 2px $selected-job;
+    }
+  }
+
+  .pipeline-graph-edges .graph-edge {
+    stroke: $edge;
+  }
+
+  @content;
+}

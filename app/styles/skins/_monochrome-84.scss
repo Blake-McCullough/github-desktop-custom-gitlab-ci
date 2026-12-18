@@ -1,0 +1,83 @@
+// Monochrome '84 style for the main window. See _monochrome-84-common.scss.
+@import 'monochrome-84-common';
+
+body.skin-monochrome-84 {
+  .button-component {
+    @include m84-button;
+  }
+
+  .button-component[type='submit'],
+  .button-component-primary {
+    // The default button has a thick double outline.
+    box-shadow: 0 0 0 2px #fff, 0 0 0 4px #000;
+    margin: 4px;
+  }
+
+  @include skin-menu-bar(#fff, #000);
+  #desktop-app-title-bar {
+    border-bottom: 1px solid #000;
+  }
+
+  @include skin-toolbar(#fff, #000, #444, #eee, #000, #fff, 2px solid #000);
+
+  @include skin-tabs(#fff, #000, #000, #fff, #000);
+
+  @include skin-sidebar(#fff, #000, #000, #000, #000, #fff, 1px solid #000) {
+    .repositories-sidebar-header {
+      @include m84-stripes;
+      border-bottom: 1px solid #000;
+
+      .title {
+        background: #fff;
+        padding: 0 6px;
+      }
+    }
+  }
+
+  @include skin-dialog(#fff, #fff, #000, 1px solid #000, 0, 3px 3px 0 #000) {
+    .dialog-header {
+      @include m84-stripes;
+      border-bottom: 1px solid #000;
+
+      h1 {
+        background: #fff;
+        padding: 0 8px;
+        margin: 0 auto;
+      }
+    }
+
+    .dialog-footer {
+      border-top: 1px solid #000;
+    }
+  }
+
+  @include skin-empty-state(null, #fff, 1px solid #000, 0) {
+    @include m84-dither;
+
+    > section {
+      box-shadow: 3px 3px 0 #000;
+      padding-top: 0;
+    }
+
+    header {
+      @include m84-stripes;
+      margin: 0 calc(var(--spacing-double) * -1) var(--spacing-double);
+      padding: 6px 0;
+      text-align: center;
+      border-bottom: 1px solid #000;
+
+      h1 {
+        display: inline-block;
+        background: #fff;
+        padding: 0 10px;
+        font-size: 16px;
+        margin: 0;
+      }
+
+      p {
+        background: #fff;
+        margin: 6px 0 0;
+      }
+    }
+  }
+}

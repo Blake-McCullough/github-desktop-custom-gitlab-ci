@@ -150,6 +150,23 @@ export const BuiltInSkins: ReadonlyArray<IAppSkin> = [
       text: '#fbe9f4',
     },
   },
+  {
+    id: 'monochrome-84',
+    name: "Monochrome '84",
+    description:
+      'The first graphical desktops: pure black and white, dithered greys, striped title bars and square controls. Always light.',
+    author: null,
+    mode: 'light',
+    builtIn: true,
+    css: '',
+    preview: {
+      window: '#ffffff',
+      toolbar: '#000000',
+      sidebar: '#ffffff',
+      accent: '#000000',
+      text: '#000000',
+    },
+  },
 ]
 
 const SelectedKey = 'app-skin'
