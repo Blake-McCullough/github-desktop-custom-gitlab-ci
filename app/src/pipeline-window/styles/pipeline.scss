@@ -1517,3 +1517,18 @@ body.skin-vaporwave {
     }
   }
 }
+
+/*----------------------------- Cyberpunk style ------------------------------*/
+@import '../../../styles/skins/cyberpunk-common';
+
+body.skin-cyberpunk {
+  @include skin-pipeline($cp-black, #000, $cp-yellow, #c9bf2a, $cp-yellow, #000, $cp-cyan, $cp-panel, $cp-yellow, $cp-text, $cp-yellow, $cp-cyan, 0) {
+    button {
+      @include cp-button;
+    }
+
+    .pipeline-header h1 {
+      @include cp-glitch;
+    }
+  }
+}

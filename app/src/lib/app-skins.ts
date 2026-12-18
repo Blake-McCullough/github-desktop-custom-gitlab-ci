@@ -303,6 +303,23 @@ export const BuiltInSkins: ReadonlyArray<IAppSkin> = [
       text: '#3b1d5a',
     },
   },
+  {
+    id: 'cyberpunk',
+    name: 'Cyberpunk',
+    description:
+      'Hazard yellow and black, red and cyan glitches on headings, and angled cut corners. Always dark.',
+    author: null,
+    mode: 'dark',
+    builtIn: true,
+    css: '',
+    preview: {
+      window: '#0b0b0d',
+      toolbar: '#000000',
+      sidebar: '#16161a',
+      accent: '#fcee0a',
+      text: '#f2f2f2',
+    },
+  },
 ]
 
 const SelectedKey = 'app-skin'

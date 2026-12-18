@@ -1,0 +1,93 @@
+// Cyberpunk style: hazard yellow and black, red and cyan glitches, and
+// angled cut corners.
+@import 'palette';
+@import 'chrome';
+
+$cp-yellow: #fcee0a;
+$cp-red: #ff003c;
+$cp-cyan: #00f0ff;
+$cp-black: #0b0b0d;
+$cp-panel: #16161a;
+$cp-text: #f2f2f2;
+$cp-font: 'Rajdhani', 'Bahnschrift', 'Segoe UI', 'DejaVu Sans Condensed', sans-serif;
+
+@mixin cp-cut($size: 10px) {
+  clip-path: polygon(0 0, calc(100% - #{$size}) 0, 100% $size, 100% 100%, $size 100%, 0 calc(100% - #{$size}));
+}
+
+@mixin cp-glitch {
+  text-shadow: -2px 0 $cp-red, 2px 0 $cp-cyan;
+}
+
+@mixin cp-hazard {
+  background: repeating-linear-gradient(-45deg, $cp-yellow 0 10px, #000 10px 20px);
+}
+
+@mixin cp-button($fill: $cp-panel, $text: $cp-yellow) {
+  @include cp-cut(8px);
+  background: $fill;
+  color: $text;
+  border: none;
+  border-radius: 0;
+  box-shadow: inset 0 0 0 1px $cp-yellow;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: bold;
+
+  &:hover:not(:disabled):not([aria-disabled='true']) {
+    background: $cp-yellow;
+    color: #000;
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 2px $cp-cyan;
+  }
+
+  &:disabled,
+  &[aria-disabled='true'] {
+    opacity: 0.4;
+  }
+}
+
+body.skin-cyberpunk {
+  @include skin-palette(
+    $background: $cp-black,
+    $panel: $cp-panel,
+    $border: #3a3a20,
+    $text: $cp-text,
+    $text-dim: #9a9a8a,
+    $accent: $cp-yellow,
+    $accent-text: #000,
+    $link: $cp-cyan,
+    $selection: $cp-yellow,
+    $selection-text: #000,
+    $hover: rgba(252, 238, 10, 0.08),
+    $toolbar: #000,
+    $toolbar-text: $cp-yellow,
+    $toolbar-text-dim: #c9bf2a,
+    $menu: #000,
+    $menu-text: $cp-text,
+    $font: $cp-font
+  );
+  --border-radius: 0;
+  --status-error-color: #{$cp-red};
+
+  @include skin-text-fields {
+    background: #000;
+    border: 1px solid #4a4a2a;
+    border-radius: 0;
+    color: $cp-text;
+
+    &:focus {
+      border-color: $cp-cyan;
+      box-shadow: 0 0 0 1px $cp-cyan;
+      outline: none;
+    }
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: $cp-yellow;
+    border-radius: 0;
+  }
+}

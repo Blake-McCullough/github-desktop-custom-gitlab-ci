@@ -339,6 +339,8 @@ Built-in styles:
   block. Always dark.
 - **Vaporwave**: pastel pink and teal, a marble sidebar, offset-shadow buttons,
   wide lettering, and a sunset over a checkerboard floor. Always light.
+- **Cyberpunk**: hazard yellow and black, red and cyan glitches on headings,
+  cut corners and a hazard stripe under the toolbar. Always dark.
 
 ### Pinned branches
 
