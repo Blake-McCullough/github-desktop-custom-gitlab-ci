@@ -1425,3 +1425,23 @@ body.skin-pinstripe {
     }
   }
 }
+
+/*----------------------------- Classic 98 style -----------------------------*/
+@import '../../../styles/skins/classic-98-common';
+
+body.skin-classic-98 {
+  @include skin-pipeline(#fff, linear-gradient(to right, $c98-navy, #1084d0), #fff, #dde, $c98-grey, #000, $c98-navy, $c98-grey, $c98-dark, #000, $c98-navy, $c98-navy, 0) {
+    button {
+      @include c98-button;
+    }
+
+    .pipeline-view-switch {
+      background: $c98-grey;
+
+      button.selected {
+        @include c98-sunken;
+        font-weight: bold;
+      }
+    }
+  }
+}

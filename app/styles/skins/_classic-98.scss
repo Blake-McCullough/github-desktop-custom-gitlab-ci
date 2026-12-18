@@ -1,0 +1,111 @@
+// Classic 98 style for the main window. See _classic-98-common.scss.
+@import 'classic-98-common';
+
+body.skin-classic-98 {
+  .button-component {
+    @include c98-button;
+  }
+
+  .button-component[type='submit'],
+  .button-component-primary {
+    outline: 1px solid #000;
+  }
+
+  @include skin-menu-bar($c98-grey, #000);
+
+  @include skin-toolbar($c98-grey, #000, #444, $c98-grey, $c98-grey, #000, 1px solid $c98-dark) {
+    padding: 2px;
+
+    .toolbar-button > .button-component,
+    .toolbar-button > button {
+      @include c98-raised;
+      margin: 1px;
+      height: calc(100% - 2px);
+    }
+
+    .toolbar-dropdown.open > .toolbar-button > button {
+      @include c98-sunken;
+    }
+
+    // The repository button looks like a Start button.
+    > .toolbar-dropdown:first-child > .toolbar-button > button .title {
+      font-weight: bold;
+    }
+  }
+
+  @include skin-tabs($c98-grey, #000, #dfdfdf, #000, $c98-navy, $c98-navy, #fff) {
+    .tab-bar.tabs {
+      padding: 3px 3px 0;
+      gap: 2px;
+
+      .tab-bar-item {
+        border: 1px solid;
+        border-color: #fff #000 transparent #fff;
+        border-radius: 3px 3px 0 0;
+
+        &.selected {
+          box-shadow: none;
+          font-weight: bold;
+        }
+      }
+    }
+  }
+
+  // The sidebar is a sunken list box on grey.
+  @include skin-sidebar($c98-grey, #000, #000, $c98-navy, $c98-navy, #fff) {
+    .repositories-sidebar-group {
+      @include c98-sunken;
+      background: #fff;
+      margin: 0 4px 6px;
+    }
+  }
+
+  @include skin-dialog($c98-grey, null, #fff, 1px solid #000, 0, 2px 2px 0 rgba(0, 0, 0, 0.5)) {
+    @include c98-raised;
+
+    .dialog-header {
+      @include c98-title-bar;
+      height: 26px;
+
+      h1 {
+        font-size: 12px;
+        font-weight: bold;
+      }
+
+      .close {
+        @include c98-button;
+        width: 18px;
+        height: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+    }
+  }
+
+  // A teal desktop, with the welcome as a window.
+  @include skin-empty-state($c98-teal, $c98-grey, 1px solid #000, 0) {
+    > section {
+      @include c98-raised;
+      padding-top: 0;
+    }
+
+    header {
+      @include c98-title-bar;
+      margin: 0 calc(var(--spacing-double) * -1) var(--spacing-double);
+      padding: 4px 8px;
+
+      h1 {
+        margin: 0;
+        font-size: 14px;
+        font-weight: bold;
+        color: #fff;
+      }
+
+      p {
+        color: #dde;
+        margin: 2px 0 0;
+      }
+    }
+  }
+}

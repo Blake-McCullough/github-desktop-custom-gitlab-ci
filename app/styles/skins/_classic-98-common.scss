@@ -1,0 +1,97 @@
+// Classic 98 style: the late-90s desktop. Grey 3D controls everywhere, a
+// teal desktop, navy title bars, and a Start-style repository button.
+@import 'palette';
+@import 'chrome';
+
+$c98-grey: #c0c0c0;
+$c98-dark: #808080;
+$c98-navy: #000080;
+$c98-teal: #008080;
+$c98-font: Tahoma, 'MS Sans Serif', Arial, sans-serif;
+
+@mixin c98-raised {
+  border: 1px solid;
+  border-color: #fff #000 #000 #fff;
+  box-shadow: inset -1px -1px 0 $c98-dark, inset 1px 1px 0 #dfdfdf;
+}
+
+@mixin c98-sunken {
+  border: 1px solid;
+  border-color: $c98-dark #fff #fff $c98-dark;
+  box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #dfdfdf;
+}
+
+@mixin c98-title-bar {
+  background: linear-gradient(to right, $c98-navy, #1084d0);
+  color: #fff;
+}
+
+@mixin c98-button {
+  @include c98-raised;
+  background: $c98-grey;
+  color: #000;
+  border-radius: 0;
+
+  &:hover:not(:disabled):not([aria-disabled='true']) {
+    background: $c98-grey;
+    color: #000;
+  }
+
+  &:active:not(:disabled):not([aria-disabled='true']) {
+    @include c98-sunken;
+  }
+
+  &:focus-visible {
+    outline: 1px dotted #000;
+    outline-offset: -4px;
+  }
+
+  &:disabled,
+  &[aria-disabled='true'] {
+    color: $c98-dark;
+    text-shadow: 1px 1px 0 #fff;
+  }
+}
+
+body.skin-classic-98 {
+  @include skin-palette(
+    $background: #fff,
+    $panel: $c98-grey,
+    $border: $c98-dark,
+    $text: #000,
+    $text-dim: #444,
+    $accent: $c98-navy,
+    $accent-text: #fff,
+    $link: $c98-navy,
+    $selection: $c98-navy,
+    $selection-text: #fff,
+    $hover: #e0e0e0,
+    $toolbar: $c98-grey,
+    $toolbar-text: #000,
+    $toolbar-text-dim: #444,
+    $menu: $c98-grey,
+    $menu-text: #000,
+    $font: $c98-font
+  );
+  --border-radius: 0;
+  --button-border-radius: 0;
+
+  @include skin-text-fields {
+    @include c98-sunken;
+    border-radius: 0;
+    background: #fff;
+    color: #000;
+  }
+
+  ::-webkit-scrollbar {
+    width: 16px;
+    height: 16px;
+    background: repeating-conic-gradient(#fff 0 25%, $c98-grey 0 50%) 0 0 / 2px 2px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @include c98-raised;
+    background: $c98-grey;
+    border-radius: 0;
+  }
+}

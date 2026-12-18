@@ -184,6 +184,23 @@ export const BuiltInSkins: ReadonlyArray<IAppSkin> = [
       text: '#1a1a1a',
     },
   },
+  {
+    id: 'classic-98',
+    name: 'Classic 98',
+    description:
+      'The late-90s desktop: grey 3D controls, navy title bars, a teal desktop and a Start-style repository button. Always light.',
+    author: null,
+    mode: 'light',
+    builtIn: true,
+    css: '',
+    preview: {
+      window: '#c0c0c0',
+      toolbar: '#c0c0c0',
+      sidebar: '#ffffff',
+      accent: '#000080',
+      text: '#000000',
+    },
+  },
 ]
 
 const SelectedKey = 'app-skin'

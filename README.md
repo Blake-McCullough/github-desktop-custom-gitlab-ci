@@ -321,6 +321,9 @@ Built-in styles:
 - **Pinstripe**: the early-2000s gel desktop. Pinstriped windows, a
   brushed-metal toolbar, segmented tabs and blue "lickable" buttons; the
   default button gently pulses (not with reduced motion on). Always light.
+- **Classic 98**: the late-90s desktop. Grey 3D controls, raised toolbar
+  buttons with a Start-style repository button, navy title bars, and the
+  welcome as a window on a teal desktop. Always light.
 
 ### Pinned branches
 
