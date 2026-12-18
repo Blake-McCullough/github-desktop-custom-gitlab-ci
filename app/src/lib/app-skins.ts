@@ -320,6 +320,23 @@ export const BuiltInSkins: ReadonlyArray<IAppSkin> = [
       text: '#f2f2f2',
     },
   },
+  {
+    id: 'notebook',
+    name: 'Notebook',
+    description:
+      'Lined paper with a red margin, handwritten headings, sticky-note groups and sketchy hand-drawn buttons. Always light.',
+    author: null,
+    mode: 'light',
+    builtIn: true,
+    css: '',
+    preview: {
+      window: '#fffdf6',
+      toolbar: '#f6f1e3',
+      sidebar: '#fff59d',
+      accent: '#ffe066',
+      text: '#26324a',
+    },
+  },
 ]
 
 const SelectedKey = 'app-skin'

@@ -341,6 +341,9 @@ Built-in styles:
   wide lettering, and a sunset over a checkerboard floor. Always light.
 - **Cyberpunk**: hazard yellow and black, red and cyan glitches on headings,
   cut corners and a hazard stripe under the toolbar. Always dark.
+- **Notebook**: lined paper with a red margin, handwritten headings,
+  sticky-note groups, sketchy buttons, a spiral binding and the welcome taped
+  on as a note. Always light.
 
 ### Pinned branches
 

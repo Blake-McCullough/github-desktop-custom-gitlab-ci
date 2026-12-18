@@ -1,0 +1,93 @@
+// Notebook style: lined paper, a red margin, handwritten headings,
+// sticky-note groups and sketchy hand-drawn buttons.
+@import 'palette';
+@import 'chrome';
+
+$nb-paper: #fffdf6;
+$nb-line: #c9dcf2;
+$nb-margin: #f08a8a;
+$nb-ink: #26324a;
+$nb-pencil: #6a7286;
+$nb-note: #fff59d;
+$nb-font: 'Segoe Print', 'Bradley Hand', 'Comic Sans MS', 'Chalkboard SE', 'Comic Neue', cursive;
+$nb-body: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+
+@mixin nb-lined($margin: true) {
+  background-color: $nb-paper;
+  @if $margin {
+    background-image: linear-gradient(90deg, transparent 38px, $nb-margin 38px, $nb-margin 40px, transparent 40px), repeating-linear-gradient(to bottom, transparent 0 23px, $nb-line 23px 24px);
+  } @else {
+    background-image: repeating-linear-gradient(to bottom, transparent 0 23px, $nb-line 23px 24px);
+  }
+}
+
+// An uneven hand-drawn border.
+@mixin nb-sketchy {
+  border: 2px solid $nb-ink;
+  border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+}
+
+@mixin nb-button($fill: #fff) {
+  @include nb-sketchy;
+  background: $fill;
+  color: $nb-ink;
+  box-shadow: 2px 3px 0 rgba(38, 50, 74, 0.25);
+  font-family: $nb-font;
+
+  &:hover:not(:disabled):not([aria-disabled='true']) {
+    background: $fill;
+    color: $nb-ink;
+    box-shadow: 3px 5px 0 rgba(38, 50, 74, 0.3);
+  }
+
+  &:focus-visible {
+    outline: 2px dashed $nb-margin;
+    outline-offset: 3px;
+  }
+
+  &:disabled,
+  &[aria-disabled='true'] {
+    opacity: 0.5;
+  }
+}
+
+body.skin-notebook {
+  @include skin-palette(
+    $background: $nb-paper,
+    $panel: #f6f1e3,
+    $border: #b9b2a0,
+    $text: $nb-ink,
+    $text-dim: $nb-pencil,
+    $accent: #2f6fd1,
+    $accent-text: #fff,
+    $link: #2f6fd1,
+    $selection: #ffe066,
+    $selection-text: $nb-ink,
+    $hover: rgba(47, 111, 209, 0.08),
+    $toolbar: #f6f1e3,
+    $toolbar-text: $nb-ink,
+    $toolbar-text-dim: $nb-pencil,
+    $menu: #f6f1e3,
+    $menu-text: $nb-ink,
+    $font: $nb-body
+  );
+
+  h1,
+  h2,
+  h3 {
+    font-family: $nb-font;
+  }
+
+  @include skin-text-fields {
+    border: none;
+    border-bottom: 2px solid $nb-ink;
+    border-radius: 0;
+    background: transparent;
+
+    &:focus {
+      border-bottom-color: #2f6fd1;
+      box-shadow: none;
+      outline: none;
+    }
+  }
+}

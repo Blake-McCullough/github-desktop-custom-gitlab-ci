@@ -1532,3 +1532,20 @@ body.skin-cyberpunk {
     }
   }
 }
+
+/*------------------------------ Notebook style ------------------------------*/
+@import '../../../styles/skins/notebook-common';
+
+body.skin-notebook {
+  @include skin-pipeline($nb-paper, #f6f1e3, $nb-ink, $nb-pencil, #ffe066, $nb-ink, $nb-ink, #fff, $nb-ink, $nb-ink, $nb-pencil, #2f6fd1, 10px) {
+    @include nb-lined;
+
+    button {
+      @include nb-button;
+    }
+
+    .pipeline-header h1 {
+      font-family: $nb-font;
+    }
+  }
+}

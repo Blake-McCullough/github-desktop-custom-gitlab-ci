@@ -1,0 +1,114 @@
+// Notebook style for the main window. See _notebook-common.scss.
+@import 'notebook-common';
+
+body.skin-notebook {
+  .button-component {
+    @include nb-button;
+  }
+
+  .button-component[type='submit'],
+  .button-component-primary {
+    // Highlighter yellow.
+    @include nb-button(#ffe066);
+  }
+
+  @include skin-menu-bar(#f6f1e3, $nb-ink);
+  @include skin-toolbar(#f6f1e3, $nb-ink, $nb-pencil, rgba(38, 50, 74, 0.06), $nb-paper, $nb-ink, 2px solid $nb-ink) {
+    // A spiral binding along the bottom.
+    position: relative;
+
+    &::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -6px;
+      height: 10px;
+      background: radial-gradient(circle at 50% 50%, #9aa1b0 0 3px, transparent 3.5px) 0 0 / 22px 10px repeat-x;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .toolbar-button > button .title {
+      font-family: $nb-font;
+    }
+  }
+  @include skin-tabs(#f6f1e3, $nb-pencil, $nb-paper, $nb-ink, $nb-margin, #ffe066, $nb-ink) {
+    .tab-bar.tabs .tab-bar-item {
+      font-family: $nb-font;
+    }
+  }
+  @include skin-sidebar(null, $nb-ink, $nb-ink, $nb-ink, #ffe066, $nb-ink, 2px solid $nb-ink) {
+    @include nb-lined(false);
+
+    .repositories-sidebar-header .title {
+      font-family: $nb-font;
+      font-size: 16px;
+    }
+
+    // Each group is a sticky note.
+    .repositories-sidebar-group {
+      background: $nb-note;
+      margin: 4px 8px 12px;
+      box-shadow: 2px 4px 8px rgba(0, 0, 0, 0.15);
+      border-radius: 2px;
+
+      &:nth-child(odd) {
+        transform: rotate(-0.6deg);
+      }
+
+      &:nth-child(even) {
+        transform: rotate(0.5deg);
+        background: #ffd1dc;
+      }
+
+      &:nth-child(3n) {
+        background: #c8f7c5;
+      }
+    }
+
+    .repositories-sidebar-group-header {
+      font-family: $nb-font;
+    }
+  }
+  @include skin-dialog($nb-paper, transparent, $nb-ink, 2px solid $nb-ink, 4px, 4px 6px 0 rgba(38, 50, 74, 0.25)) {
+    @include nb-lined;
+
+    .dialog-header {
+      border-bottom: 2px solid $nb-ink;
+      background: $nb-paper;
+    }
+
+    .dialog-footer {
+      background: transparent;
+    }
+  }
+
+  @include skin-empty-state(null, $nb-note, none, 2px) {
+    @include nb-lined;
+
+    > section {
+      box-shadow: 3px 6px 16px rgba(0, 0, 0, 0.18);
+      transform: rotate(-0.8deg);
+
+      &::before {
+        // A strip of tape holding the note.
+        content: '';
+        position: absolute;
+        top: -12px;
+        left: 50%;
+        width: 120px;
+        height: 26px;
+        margin-left: -60px;
+        background: rgba(255, 255, 255, 0.6);
+        border: 1px solid rgba(0, 0, 0, 0.08);
+        transform: rotate(2deg);
+      }
+    }
+
+    header h1 {
+      font-family: $nb-font;
+      font-size: 28px;
+    }
+  }
+}
