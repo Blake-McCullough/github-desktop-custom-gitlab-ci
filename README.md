@@ -344,6 +344,8 @@ Built-in styles:
 - **Notebook**: lined paper with a red margin, handwritten headings,
   sticky-note groups, sketchy buttons, a spiral binding and the welcome taped
   on as a note. Always light.
+- **Solarized**: the Solarized colour scheme, light or dark following the Theme
+  setting.
 
 ### Pinned branches
 

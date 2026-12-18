@@ -1549,3 +1549,14 @@ body.skin-notebook {
     }
   }
 }
+
+/*----------------------------- Solarized style ------------------------------*/
+@import '../../../styles/skins/editor-common';
+
+body.skin-solarized.theme-light {
+  @include editor-pipeline($sol-base3, $sol-base2, #e4dcc3, $sol-base00, $sol-base1, $sol-blue, #fff, #d9d1b8);
+}
+
+body.skin-solarized.theme-dark {
+  @include editor-pipeline($sol-base03, $sol-base02, #0d4552, $sol-base0, $sol-base01, $sol-blue, #fff, #0f4a57);
+}

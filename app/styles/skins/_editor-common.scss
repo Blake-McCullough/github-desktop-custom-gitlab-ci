@@ -1,0 +1,128 @@
+// Developer colour-scheme styles: calm, everyday themes built from popular
+// schemes' published palettes. One set of mixins applies a palette across
+// the app and the pipeline window.
+@import 'palette';
+@import 'chrome';
+
+// $bg/$bg-alt/$bg-high: background, panels and selection-ish surfaces.
+// $fg/$fg-dim: text. $accent: buttons and focus. $link, $green, $red,
+// $yellow, $purple: accents used for links, statuses and highlights.
+@mixin editor-base($bg, $bg-alt, $bg-high, $fg, $fg-dim, $accent, $accent-text, $link, $green, $red, $yellow, $purple, $border) {
+  @include skin-palette(
+    $background: $bg,
+    $panel: $bg-alt,
+    $border: $border,
+    $text: $fg,
+    $text-dim: $fg-dim,
+    $accent: $accent,
+    $accent-text: $accent-text,
+    $link: $link,
+    $selection: $bg-high,
+    $selection-text: $fg,
+    $hover: rgba($accent, 0.1),
+    $toolbar: $bg-alt,
+    $toolbar-text: $fg,
+    $toolbar-text-dim: $fg-dim,
+    $menu: $bg-alt,
+    $menu-text: $fg
+  );
+  --status-success-color: #{$green};
+  --status-error-color: #{$red};
+  --status-pending-color: #{$yellow};
+  --syntax-keyword-color: #{$purple};
+  --syntax-string-color: #{$green};
+  --syntax-variable-color: #{$link};
+  --syntax-comment-color: #{$fg-dim};
+  --scroll-bar-thumb-background-color: #{$bg-high};
+  --scroll-bar-thumb-background-color-active: #{$fg-dim};
+
+  @include skin-text-fields {
+    background: $bg;
+    border: 1px solid $border;
+    color: $fg;
+
+    &:focus {
+      border-color: $accent;
+      box-shadow: 0 0 0 2px rgba($accent, 0.3);
+      outline: none;
+    }
+  }
+}
+
+@mixin editor-button($bg-alt, $fg, $border, $accent, $accent-text) {
+  .button-component {
+    background: $bg-alt;
+    color: $fg;
+    border: 1px solid $border;
+    box-shadow: none;
+
+    &:hover:not(:disabled):not([aria-disabled='true']) {
+      background: mix($fg, $bg-alt, 8%);
+      color: $fg;
+    }
+  }
+
+  .button-component[type='submit'],
+  .button-component-primary {
+    background: $accent;
+    color: $accent-text;
+    border-color: $accent;
+
+    &:hover:not(:disabled):not([aria-disabled='true']) {
+      background: mix(#fff, $accent, 12%);
+      color: $accent-text;
+    }
+  }
+}
+
+@mixin editor-window($bg, $bg-alt, $bg-high, $fg, $fg-dim, $accent, $accent-text, $border) {
+  @include editor-button($bg-alt, $fg, $border, $accent, $accent-text);
+  @include skin-menu-bar($bg-alt, $fg);
+  @include skin-toolbar($bg-alt, $fg, $fg-dim, rgba($fg, 0.06), $bg, $fg, 1px solid $border);
+  @include skin-tabs($bg-alt, $fg-dim, $bg, $fg, $accent, $bg-high, $fg, 4px);
+  @include skin-sidebar($bg-alt, $fg, $fg, $fg-dim, $bg-high, $fg, 1px solid $border) {
+    .repositories-sidebar-item.selected {
+      box-shadow: inset 3px 0 0 $accent;
+    }
+  }
+  @include skin-dialog($bg, $bg-alt, $fg, 1px solid $border, 8px, 0 12px 40px rgba(0, 0, 0, 0.35));
+  @include skin-empty-state(radial-gradient(circle at 50% 0%, rgba($accent, 0.12), transparent 60%), $bg-alt, 1px solid $border, 10px);
+}
+
+@mixin editor-pipeline($bg, $bg-alt, $bg-high, $fg, $fg-dim, $accent, $accent-text, $border) {
+  @include skin-pipeline($bg, $bg-alt, $fg, $fg-dim, $accent, $accent-text, $fg-dim, $bg-alt, $border, $fg, $fg-dim, $accent) {
+    button {
+      // The page colour, so buttons stand out on the header.
+      background: $bg;
+      color: $fg;
+      border: 1px solid mix($fg-dim, $border, 50%);
+    }
+  }
+}
+
+// ----- Palettes --------------------------------------------------------
+
+// Solarized (both modes share the accent colours).
+$sol-base03: #002b36;
+$sol-base02: #073642;
+$sol-base01: #586e75;
+$sol-base00: #657b83;
+$sol-base0: #839496;
+$sol-base1: #93a1a1;
+$sol-base2: #eee8d5;
+$sol-base3: #fdf6e3;
+$sol-yellow: #b58900;
+$sol-red: #dc322f;
+$sol-magenta: #d33682;
+$sol-violet: #6c71c4;
+$sol-blue: #268bd2;
+$sol-cyan: #2aa198;
+$sol-green: #859900;
+
+body.skin-solarized.theme-light {
+  @include editor-base($sol-base3, $sol-base2, #e4dcc3, $sol-base00, $sol-base1, $sol-blue, #fff, $sol-blue, $sol-green, $sol-red, $sol-yellow, $sol-violet, #d9d1b8);
+}
+
+body.skin-solarized.theme-dark {
+  @include editor-base($sol-base03, $sol-base02, #0d4552, $sol-base0, $sol-base01, $sol-blue, #fff, $sol-cyan, $sol-green, $sol-red, $sol-yellow, $sol-violet, #0f4a57);
+}

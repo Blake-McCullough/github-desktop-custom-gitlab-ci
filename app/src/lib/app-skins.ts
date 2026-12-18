@@ -337,6 +337,23 @@ export const BuiltInSkins: ReadonlyArray<IAppSkin> = [
       text: '#26324a',
     },
   },
+  {
+    id: 'solarized',
+    name: 'Solarized',
+    description:
+      'The Solarized colour scheme, in light or dark following the Theme setting above.',
+    author: null,
+    mode: null,
+    builtIn: true,
+    css: '',
+    preview: {
+      window: '#fdf6e3',
+      toolbar: '#eee8d5',
+      sidebar: '#eee8d5',
+      accent: '#268bd2',
+      text: '#657b83',
+    },
+  },
 ]
 
 const SelectedKey = 'app-skin'
