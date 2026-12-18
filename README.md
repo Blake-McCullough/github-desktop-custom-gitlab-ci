@@ -307,6 +307,11 @@ Built-in styles:
   sky-blue toolbar, rounded cards, lime-green buttons, and a reflected
   headline with a "beta!" starburst when you have no repositories. Always
   light.
+- **Media Player**: an early-2000s music player skin. Brushed dark metal,
+  chrome buttons, the toolbar as green LCD readouts, the sidebar as a
+  playlist, and an animated LED equaliser when you have no repositories
+  (it stays still if you've asked your system for reduced motion). Always
+  dark.
 
 ### Pinned branches
 

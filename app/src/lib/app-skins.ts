@@ -116,6 +116,23 @@ export const BuiltInSkins: ReadonlyArray<IAppSkin> = [
       text: '#2b3440',
     },
   },
+  {
+    id: 'media-player',
+    name: 'Media Player',
+    description:
+      'An early-2000s music player skin: brushed dark metal, chrome buttons, green LCD text and a playlist sidebar. Always dark.',
+    author: null,
+    mode: 'dark',
+    builtIn: true,
+    css: '',
+    preview: {
+      window: '#2a2e35',
+      toolbar: '#050a06',
+      sidebar: '#000000',
+      accent: '#00ff5a',
+      text: '#d6dce2',
+    },
+  },
 ]
 
 const SelectedKey = 'app-skin'

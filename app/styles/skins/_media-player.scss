@@ -1,0 +1,249 @@
+// Media Player style for the main window. See _media-player-common.scss.
+@import 'media-player-common';
+
+// Equaliser bars for the "no repositories" screen, as LED segments drawn
+// with box shadows: green, then yellow, then red near the top.
+$mp-bar-count: 24;
+$mp-segment-gap: 6px;
+$mp-bar-gap: 12px;
+$mp-heights-a: 5 8 11 9 12 10 7 9 13 11 8 6 9 12 10 8 11 13 9 7 10 8 6 4;
+$mp-heights-b: 7 10 8 12 9 13 11 6 9 12 10 9 7 10 13 11 8 9 12 10 7 9 8 6;
+
+@function mp-equaliser($heights) {
+  $shadows: ();
+  @for $i from 1 through $mp-bar-count {
+    $height: nth($heights, $i);
+    @for $j from 0 through $height - 1 {
+      $color: if($j >= 11, #ff3b30, if($j >= 8, #ffd400, $mp-lcd));
+      $shadows: append($shadows, ($i - 1) * $mp-bar-gap (-$j * $mp-segment-gap) 0 0 $color, comma);
+    }
+  }
+  @return $shadows;
+}
+
+@keyframes mp-equaliser {
+  0%,
+  100% {
+    box-shadow: mp-equaliser($mp-heights-a);
+  }
+  50% {
+    box-shadow: mp-equaliser($mp-heights-b);
+  }
+}
+
+body.skin-media-player {
+  .button-component {
+    @include mp-button;
+  }
+
+  .button-component[type='submit'],
+  .button-component-primary {
+    @include mp-button;
+    color: $mp-lcd;
+    border-color: #06260f;
+    text-shadow: 0 0 4px rgba($mp-lcd, 0.6);
+  }
+
+  // ----- Menu bar and toolbar --------------------------------------------
+  #desktop-app-title-bar,
+  #app-menu-bar {
+    @include mp-brushed($mp-metal-dark);
+  }
+
+  #desktop-app-toolbar {
+    @include mp-brushed;
+    border-top: 1px solid $mp-metal-light;
+    border-bottom: 1px solid #000;
+
+    .toolbar-button > .button-component,
+    .toolbar-button > button {
+      @include mp-lcd;
+      border: 1px solid #000;
+      border-radius: 3px;
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9), 0 1px 0 rgba(255, 255, 255, 0.08);
+      margin: 4px 3px;
+      height: calc(100% - 8px);
+
+      .description {
+        color: $mp-lcd-dim;
+        text-shadow: none;
+      }
+
+      .title {
+        color: $mp-lcd;
+      }
+
+      .octicon {
+        fill: $mp-lcd;
+        color: $mp-lcd;
+      }
+
+      &:hover:not(:disabled) {
+        background-color: #08130b;
+      }
+    }
+
+    .toolbar-dropdown.open > .toolbar-button > button,
+    .toolbar-dropdown.open > .toolbar-button > button:hover:not(:disabled) {
+      background-color: #0b1f10;
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 6px rgba($mp-lcd, 0.35);
+    }
+  }
+
+  // ----- Tabs: like equaliser preset buttons ------------------------------
+  .tab-bar.tabs {
+    @include mp-brushed;
+    padding: 4px;
+    gap: 4px;
+    border-bottom: 1px solid #000;
+
+    .tab-bar-item {
+      @include mp-button;
+      border-radius: 3px;
+
+      &.selected {
+        color: $mp-lcd;
+        text-shadow: 0 0 4px rgba($mp-lcd, 0.7);
+        box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.6);
+        background: linear-gradient(to bottom, #2a2e34, #3d434b);
+      }
+    }
+  }
+
+  .tab-bar.vertical .tab-bar-item {
+    border-radius: 3px;
+
+    &.selected {
+      @include mp-lcd;
+
+      .octicon {
+        fill: $mp-lcd;
+      }
+    }
+  }
+
+  // ----- Sidebar: a playlist ---------------------------------------------
+  .repositories-sidebar {
+    background: #000;
+    color: $mp-lcd;
+    font-family: $mp-lcd-font;
+    border-right: 2px solid $mp-metal;
+
+    .repositories-sidebar-header {
+      @include mp-brushed;
+
+      .title {
+        color: $mp-text;
+        font-family: $mp-font;
+        font-weight: bold;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+    }
+
+    .repositories-sidebar-group-header {
+      color: $mp-amber;
+      font-family: $mp-lcd-font;
+      text-transform: uppercase;
+    }
+
+    .list-item {
+      color: $mp-lcd;
+
+      &.selected {
+        background: $mp-select;
+        color: #fff;
+      }
+    }
+  }
+
+  // ----- Dialogs: a skinned window ---------------------------------------
+  dialog {
+    @include mp-brushed;
+    border: 1px solid #000;
+    border-radius: 6px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 10px 30px rgba(0, 0, 0, 0.6);
+
+    .dialog-header {
+      background: linear-gradient(to bottom, #3c424b, #262a30);
+      border-bottom: 1px solid #000;
+
+      h1 {
+        color: $mp-text;
+        font-size: 12px;
+        font-weight: bold;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      .close {
+        @include mp-button;
+      }
+    }
+
+    .dialog-content {
+      background: transparent;
+    }
+
+    .dialog-footer {
+      background: rgba(0, 0, 0, 0.2);
+      border-top: 1px solid #000;
+    }
+  }
+
+  #foldout-container .foldout {
+    background: $mp-metal-dark;
+    border-right: 1px solid #000;
+  }
+
+  .filter-list-group-header,
+  .list-sticky-header {
+    color: $mp-amber;
+    font-family: $mp-lcd-font;
+    text-transform: uppercase;
+  }
+
+  // ----- No repositories: an LED equaliser --------------------------------
+  #no-repositories {
+    @include mp-brushed($mp-metal-dark);
+    position: relative;
+    overflow: hidden;
+
+    > section {
+      position: relative;
+      z-index: 1;
+      @include mp-brushed;
+      border: 1px solid #000;
+      border-radius: 8px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 10px 30px rgba(0, 0, 0, 0.5);
+      padding: var(--spacing-double);
+    }
+
+    header h1 {
+      @include mp-lcd;
+      display: inline-block;
+      padding: 6px 12px;
+      border: 1px solid #000;
+      border-radius: 4px;
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9);
+    }
+
+    header::after {
+      // The equaliser sits under the heading. Its bars are shadows that
+      // rise from this small block, so the margin leaves room for them.
+      content: '';
+      display: block;
+      width: $mp-bar-gap - 3px;
+      height: $mp-segment-gap - 2px;
+      margin: ($mp-segment-gap * 13 + 6px) 0 var(--spacing);
+      box-shadow: mp-equaliser($mp-heights-a);
+      animation: mp-equaliser 0.9s steps(1) infinite;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      header::after {
+        animation: none;
+      }
+    }
+  }
+}
