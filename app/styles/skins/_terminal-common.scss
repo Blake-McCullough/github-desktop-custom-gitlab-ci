@@ -199,7 +199,12 @@ $term-font: 'IBM Plex Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', 'Cou
 }
 
 $term-green: #33ff66;
+$term-amber: #ffb000;
 
 body.skin-green-screen {
   @include term-base($term-green);
+}
+
+body.skin-amber-screen {
+  @include term-base($term-amber);
 }

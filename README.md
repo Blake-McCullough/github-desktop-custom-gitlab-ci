@@ -330,6 +330,7 @@ Built-in styles:
 - **Green Screen**: an old terminal. Green phosphor glow on black, scan lines,
   monospace everywhere, inverse-video buttons and a blinking block cursor.
   Always dark.
+- **Amber Screen**: the same old terminal with amber phosphor. Always dark.
 
 ### Pinned branches
 

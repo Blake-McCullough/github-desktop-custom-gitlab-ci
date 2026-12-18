@@ -1,0 +1,6 @@
+// Amber Screen style for the main window. See _terminal-common.scss.
+@import 'terminal-common';
+
+body.skin-amber-screen {
+  @include term-window($term-amber);
+}

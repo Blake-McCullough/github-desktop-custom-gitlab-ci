@@ -1477,3 +1477,8 @@ body.skin-frutiger-aero {
 body.skin-green-screen {
   @include term-pipeline($term-green);
 }
+
+/*---------------------------- Amber Screen style ----------------------------*/
+body.skin-amber-screen {
+  @include term-pipeline($term-amber);
+}

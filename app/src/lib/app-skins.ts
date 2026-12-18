@@ -235,6 +235,23 @@ export const BuiltInSkins: ReadonlyArray<IAppSkin> = [
       text: '#33ff66',
     },
   },
+  {
+    id: 'amber-screen',
+    name: 'Amber Screen',
+    description:
+      'An old terminal with amber phosphor: warm glowing text on black, scan lines and monospace everywhere. Always dark.',
+    author: null,
+    mode: 'dark',
+    builtIn: true,
+    css: '',
+    preview: {
+      window: '#000000',
+      toolbar: '#000000',
+      sidebar: '#000000',
+      accent: '#ffb000',
+      text: '#ffb000',
+    },
+  },
 ]
 
 const SelectedKey = 'app-skin'
