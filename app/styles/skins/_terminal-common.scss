@@ -131,7 +131,10 @@ $term-font: 'IBM Plex Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', 'Cou
       border-bottom: 1px dashed $dim;
 
       h1::before {
-        content: '$ ';
+        // A shell prompt. Not a dollar sign: the build refuses stylesheets
+        // containing one (it takes it for an unexpanded Sass variable), and
+        // the bundler turns an escaped one back into the real character.
+        content: '> ';
       }
     }
 
