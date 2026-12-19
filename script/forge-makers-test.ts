@@ -6,7 +6,7 @@ import { ForgeMakeResult } from '@electron-forge/shared-types'
 import { createTempDirectory } from '../app/test/helpers/temp'
 import { collectArtifacts, getWindowsInstallerOptions } from './forge-makers'
 
-it('preserves installer artifacts and rewrites Squirrel manifests to architecture-qualified packages', async t => {
+it('preserves installer artifacts and keeps the package names Squirrel built in RELEASES', async t => {
   const root = await createTempDirectory(t)
   const makerDir = join(root, 'make')
   await mkdir(makerDir)
@@ -34,7 +34,7 @@ it('preserves installer artifacts and rewrites Squirrel manifests to architectur
   await collectArtifacts([result], root)
   assert.equal(
     await readFile(join(root, 'RELEASES'), 'utf8'),
-    'HASH GitHubDesktop-3.7.3-beta1-arm64-full.nupkg 123\r\nHASH GitHubDesktop-3.7.3-beta1-arm64-delta.nupkg 45\r\n'
+    'HASH GitHubDesktop-3.7.3-beta1-full.nupkg 123\r\nHASH GitHubDesktop-3.7.3-beta1-delta.nupkg 45\r\n'
   )
   for (const kind of ['full', 'delta']) {
     const name = `GitHubDesktop-3.7.3-beta1-arm64-${kind}.nupkg`

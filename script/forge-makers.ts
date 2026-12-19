@@ -19,7 +19,7 @@ import {
 import { isGitHubActions } from './build-platforms'
 import { existsSync, writeFileSync } from 'fs'
 import { computeBundleHashSync } from '../app/src/lib/compute-bundle-hash'
-import { copyFile, readFile, writeFile } from 'fs/promises'
+import { copyFile, writeFile } from 'fs/promises'
 import { basename, join } from 'path'
 import { assertNonNullable } from '../app/src/lib/fatal-error'
 
@@ -145,14 +145,11 @@ export async function collectArtifacts(
       names.set(name, destinationName)
     }
 
-    if (result.platform === 'win32') {
-      const releases = join(outputDir, 'RELEASES')
-      const contents = await readFile(releases, 'utf8')
-      await writeFile(
-        releases,
-        contents.replace(/\S+\.nupkg/g, name => names.get(name) ?? name)
-      )
-    }
+    // RELEASES keeps the package names Squirrel built, without the
+    // architecture: Squirrel takes the version from the name it reads
+    // there, so an "-x64" in it ends up in the installed app's folder and
+    // version (app-1.2.3-x64). This build's updater finds the renamed
+    // package by its size and saves it under the name RELEASES gives.
     result.artifacts = result.artifacts.map(artifact =>
       join(outputDir, names.get(basename(artifact)) ?? basename(artifact))
     )
