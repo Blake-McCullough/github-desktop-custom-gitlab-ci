@@ -15,6 +15,9 @@ on:
       - '**.md'
       - 'docs/**'
       - '.github/ISSUE_TEMPLATE/**'
+      # The Windows install test doesn't change the app.
+      - '.github/workflows/test-windows-install.yml'
+      - 'script/test-windows-install.ps1'
   workflow_dispatch:
 
 permissions:

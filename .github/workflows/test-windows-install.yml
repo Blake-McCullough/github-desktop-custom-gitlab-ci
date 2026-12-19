@@ -1,0 +1,84 @@
+name: Test Windows install
+
+# Installs a published release on a Windows runner and checks it opens a
+# window, has its Start Menu shortcut and Installed apps entry (with this
+# build's icon), and that updating from an older release works the way
+# the app's own updater does it. Screenshots and logs are uploaded.
+#
+# Run it from the Actions tab; nothing runs it automatically.
+
+on:
+  workflow_dispatch:
+    inputs:
+      to_tag:
+        description: 'Release to test (empty = the latest release)'
+        required: false
+        type: string
+        default: ''
+      from_tag:
+        description: 'Older release to install first and update from'
+        required: false
+        type: string
+        default: 'v3.6.11-custom1-b00038'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Update from an older release
+            mode: update
+          - name: Fresh install
+            mode: fresh
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            script/test-windows-install.ps1
+            app/static/logos/prod/icon-logo.ico
+          sparse-checkout-cone-mode: false
+
+      - name: Download releases
+        shell: pwsh
+        run: |
+          $to = '${{ inputs.to_tag }}'
+          if (-not $to) {
+            $to = gh release view --repo $env:GITHUB_REPOSITORY --json tagName -q .tagName
+          }
+          Write-Host "Testing $to"
+          $patterns = @('-p', 'GitHubDesktopCustomSetup-x64.exe', '-p', 'RELEASES', '-p', '*-x64-full.nupkg')
+          gh release download $to --repo $env:GITHUB_REPOSITORY -D new @patterns
+          if ('${{ matrix.mode }}' -eq 'update') {
+            gh release download '${{ inputs.from_tag }}' --repo $env:GITHUB_REPOSITORY -D old @patterns
+          }
+          Get-ChildItem new, old -ErrorAction SilentlyContinue | Format-Table FullName, Length
+
+      - name: Install, update and open the app
+        shell: pwsh
+        run: |
+          $common = @{
+            OutDir = 'results'
+            IconPath = 'app/static/logos/prod/icon-logo.ico'
+          }
+          if ('${{ matrix.mode }}' -eq 'update') {
+            ./script/test-windows-install.ps1 -InstallDir old -UpdateDir new @common
+          } else {
+            ./script/test-windows-install.ps1 -InstallDir new @common
+          }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-install-${{ matrix.mode }}
+          path: results
+          if-no-files-found: warn
+          retention-days: 14
