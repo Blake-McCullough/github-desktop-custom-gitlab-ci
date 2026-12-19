@@ -137,7 +137,7 @@ export class GitLabPipelinePoller extends React.PureComponent<IGitLabPipelinePol
         )
         const url = job?.webUrl ?? pipeline.webUrl
         if (!opened && url !== undefined) {
-          shell.openExternal(url)
+          shell.openInBrowser(url)
         }
       },
     }).catch(e => log.warn('Failed to show a pipeline notification', e))

@@ -30,8 +30,6 @@ import { AssistedCommitDialogs } from './dialogs'
 import { AssistedCommitReaders } from './readers'
 import { AssistedCommitSelection } from './selection'
 import { AssistedCommitState } from './state'
-import { AssistedCommitPush } from './push'
-import { verifyAcceptedOwner } from './push-ownership'
 import {
   IAssistedCommitPreparedIntent,
   IAssistedCommitRepository,
@@ -45,7 +43,6 @@ export interface IAssistedCommitExecution {
   readonly dialogs: AssistedCommitDialogs
   readonly readers: AssistedCommitReaders
   readonly selections: AssistedCommitSelection
-  readonly push: AssistedCommitPush
 }
 
 /** Plan the complete frozen selection before Desktop creates any commit. */
@@ -55,7 +52,7 @@ export async function executeAssistedCommitRun(
   prepared: IAssistedCommitPreparedIntent | undefined,
   services: IAssistedCommitExecution
 ): Promise<IAssistedCommitResult> {
-  const { state, context, dialogs, readers, selections, push } = services
+  const { state, context, dialogs, readers, selections } = services
   const repository = run.repository
   state.runs.set(repository.id, run)
   run.resourceProtection = protectAssistedCommitResources(repository.path)
@@ -90,15 +87,9 @@ export async function executeAssistedCommitRun(
   context.assertInputs(run)
   state.protect(run, await getAssistedCommitProtectedPaths(repository.path))
   run.originalResourceProtection = run.resourceProtection
-  const verifiedVersions = await readers.read(repository, run, async () => {
-    if (run.pushAfterAssistedCommit && run.pushDestination === undefined) {
-      run.pushDestination = await push.readDestination(
-        repository,
-        run.initialState
-      )
-    }
-    return selections.verifyRequested(repository, run.request.files)
-  })
+  const verifiedVersions = await readers.read(repository, run, () =>
+    selections.verifyRequested(repository, run.request.files)
+  )
   if (run.inputVersions === undefined) {
     run.inputVersions = verifiedVersions
   } else {
@@ -120,8 +111,8 @@ export async function executeAssistedCommitRun(
   if (run.request.files.length > 0 && !dialogs.isConsentFresh()) {
     const accepted = await dialogs.requestConsent(run)
     if (!accepted && !run.controller.signal.aborted) {
-      await selections.certifyUncaptured(run)
       run.declined = true
+      await selections.certifyUncaptured(run)
       throw new AssistedCommitError(
         'cancelled',
         'Assisted commit consent was declined'
@@ -142,8 +133,7 @@ export async function executeAssistedCommitRun(
   context.check(run)
   run.lease = await acquireAssistedCommitGitLease(
     repository.path,
-    run.protectedPaths,
-    () => verifyAcceptedOwner(run)
+    run.protectedPaths
   )
   await context.assertFreshInputs(run)
   await run.lease.run(
@@ -153,7 +143,11 @@ export async function executeAssistedCommitRun(
   await context.assertFreshInputs(run)
   const onProgress = (progress: AssistedCommitProgress) =>
     withoutRepositoryGitAccess(() => context.progress(run, progress))
-  const options = { signal: run.controller.signal, onProgress }
+  const options = {
+    signal: run.controller.signal,
+    onProgress,
+    onRecovery: run.metrics.recovery,
+  }
   const result = await run.lease.run(() =>
     withAssistedCommitSnapshot(
       repository,
@@ -197,6 +191,12 @@ export async function executeAssistedCommitRun(
                           run.initialState.changesState.currentRepoRulesInfo.commitMessagePatterns.getRules(),
                         mode,
                         signal,
+                        onPlanningStarted: () => {
+                          run.metrics.setStage('planning')
+                          run.metrics.once(
+                            'copilotAssistedCommitPlanningStartedCount'
+                          )
+                        },
                       }
                     )
                   )
@@ -205,6 +205,12 @@ export async function executeAssistedCommitRun(
                 },
                 {
                   ...options,
+                  onProgress: progress => {
+                    if (progress.kind === 'validating') {
+                      run.metrics.setStage('validation')
+                    }
+                    return onProgress(progress)
+                  },
                   onPlanningProgress: progress =>
                     withoutRepositoryGitAccess(() => {
                       context.check(run)
@@ -217,11 +223,17 @@ export async function executeAssistedCommitRun(
                         cancelRequested: false,
                       })
                     }),
+                  onFallback: () =>
+                    run.metrics.once('copilotAssistedCommitFallbackCount'),
+                  onPlanRejected: error => run.metrics.diagnose(error),
                 }
               )
         run.plan = checked
+        run.metrics.once('copilotAssistedCommitPlanValidatedCount')
         await validateAssistedCommitMessages(run, context, snapshot, checked)
         context.check(run)
+        run.metrics.setStage('execution')
+        run.metrics.once('copilotAssistedCommitExecutionStartedCount')
         const result = await executeAssistedCommitPlan(snapshot, checked, {
           ...options,
           onVerifyCommit: commit => {
@@ -357,9 +369,15 @@ export async function recordAssistedCommitStats(
     throw new Error('Completed assisted commit run has no validated plan')
   }
   for (const commit of plan.plan.commits) {
+    const partialIds = new Set(
+      (commit.partialChanges ?? []).map(partial => partial.changeId)
+    )
     const paths = new Set(
       snapshot.analysis.changes
-        .filter(change => commit.changeIds.includes(change.id))
+        .filter(
+          change =>
+            commit.changeIds.includes(change.id) || partialIds.has(change.id)
+        )
         .map(change => change.path)
     )
     const partialSelection = run.request.files.some(

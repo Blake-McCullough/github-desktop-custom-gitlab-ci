@@ -43,10 +43,16 @@ on:
       APPLE_APPLICATION_CERT_PASSWORD:
 
 env:
-  NODE_VERSION: 24.22.1
+  NODE_VERSION: 24.22.2
   DESKTOP_ERROR_REPORTING_ENDPOINT: ${{ inputs.error-reporting-endpoint }}
   DESKTOP_NON_FATAL_ERROR_REPORTING_ENDPOINT:
     ${{ inputs.non-fatal-error-reporting-endpoint }}
+
+concurrency:
+  group:
+    ${{ github.workflow }}-${{ github.event_name == 'pull_request' &&
+    github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lint:
@@ -65,12 +71,54 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            app/package-lock.json
-            vendor/*/package-lock.json
-      - run: npm ci
+      - name: Compute dependency cache keys
+        if: hashFiles('script/ci-dependency-cache-key.mjs') != ''
+        id: cache-keys
+        run: node script/ci-dependency-cache-key.mjs >> "$GITHUB_OUTPUT"
+      - name: Cache node_modules
+        if: steps.cache-keys.outputs.dependencies-hash != ''
+        id: lint-node-modules-cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            node_modules
+            app/node_modules
+          key:
+            desktop-lint-node-modules-v2-${{ runner.os }}-${{ env.NODE_VERSION
+            }}-${{ steps.cache-keys.outputs.dependencies-hash }}-${{
+            hashFiles('app/.npmrc', '.npmrc', 'vendor/**',
+            'script/post-install.ts', 'script/npm.ts') }}
+      - name: Cache npm tarballs
+        if: steps.lint-node-modules-cache.outputs.cache-hit != 'true'
+        uses: actions/cache@v6
+        with:
+          path: ~/.npm
+          key:
+            desktop-npm-cache-v1-${{ runner.os }}-${{
+            hashFiles('package-lock.json', 'app/package-lock.json',
+            'vendor/*/package-lock.json') }}
+          restore-keys: |
+            desktop-npm-cache-v1-${{ runner.os }}-
+      - name: Install dependencies
+        if: steps.lint-node-modules-cache.outputs.cache-hit != 'true'
+        run: npm ci
+        env:
+          DESKTOP_SKIP_ELECTRON_INSTALL: '1'
+          DESKTOP_SKIP_SUBMODULE_UPDATE: '1'
+          DESKTOP_SKIP_PLAYWRIGHT_INSTALL: '1'
+      - name: Typecheck build scripts
+        if: steps.lint-node-modules-cache.outputs.cache-hit == 'true'
+        run: npm run compile:script
+      - name: Cache ESLint results
+        uses: actions/cache@v6
+        with:
+          path: .eslintcache
+          key:
+            desktop-eslint-cache-v1-${{ runner.os }}-${{
+            hashFiles('package-lock.json', '.eslintrc.*', 'eslint-rules/**')
+            }}-${{ github.sha }}
+          restore-keys: |
+            desktop-eslint-cache-v1-${{ runner.os }}-${{ hashFiles('package-lock.json', '.eslintrc.*', 'eslint-rules/**') }}-
       - run: npm run validate-electron-version
       - run: npm run lint
       - run: npm run validate-changelog
@@ -85,12 +133,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15-xlarge, windows-2022]
+        os: [macos-15-xlarge, windows-x64-large]
         arch: [x64, arm64]
         include:
           - os: macos-15-xlarge
             friendlyName: macOS
-          - os: windows-2022
+          - os: windows-x64-large
             friendlyName: Windows
     timeout-minutes: 60
     environment: ${{ inputs.environment }}
@@ -106,13 +154,30 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           arch: ${{ matrix.arch }}
+          update-submodules: 'false'
       - name: Validate macOS version
         if: runner.os == 'macOS'
         run: npm run validate-macos-version
-      - name: Run desktop-trampoline tests
+      - name: Cache desktop-trampoline dependencies
+        id: trampoline-cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            vendor/desktop-trampoline/node_modules
+            vendor/desktop-trampoline/build
+          key:
+            desktop-trampoline-v1-${{ runner.os }}-${{ matrix.arch }}-${{
+            env.NODE_VERSION }}-${{ hashFiles('vendor/desktop-trampoline/**',
+            '!vendor/desktop-trampoline/node_modules/**',
+            '!vendor/desktop-trampoline/build/**') }}
+      - name: Install desktop-trampoline dependencies
+        if: steps.trampoline-cache.outputs.cache-hit != 'true'
         run: |
           cd vendor/desktop-trampoline
           npm ci
+      - name: Run desktop-trampoline tests
+        run: |
+          cd vendor/desktop-trampoline
           npm test
       - name: Validate notarization API-key secrets
         if:
@@ -168,10 +233,6 @@ jobs:
         run: npm run test:setup
         env:
           npm_config_arch: ${{ matrix.arch }}
-      - name: Run unit tests
-        if: |
-          (runner.os == 'Windows' && matrix.arch == 'x64') || (runner.os == 'macOS' && matrix.arch == 'arm64')
-        run: npm run test:unit
       - name: Run script tests
         run: npm run test:script
         env:
@@ -188,11 +249,14 @@ jobs:
           npm_config_arch: ${{ matrix.arch }}
           AZURE_TENANT_ID: ${{ secrets.AZURE_CODE_SIGNING_TENANT_ID }}
           AZURE_CLIENT_ID: ${{ secrets.AZURE_CODE_SIGNING_CLIENT_ID }}
+          DESKTOP_SKIP_MSI:
+            ${{ !inputs.upload-artifacts && matrix.arch == 'x64' && '1' || '' }}
       - name: Upload artifacts
         uses: actions/upload-artifact@v7
         if: ${{ inputs.upload-artifacts }}
         with:
           name: ${{matrix.friendlyName}}-${{matrix.arch}}
+          compression-level: 0
           path: |
             dist/GitHub Desktop-${{matrix.arch}}.zip
             dist/GitHubDesktop-*.nupkg
@@ -201,6 +265,85 @@ jobs:
             dist/bundle-size.json
             dist/bundle-hash.json
           if-no-files-found: error
+  unit-tests:
+    name:
+      Unit Tests ${{ matrix.friendlyName }} ${{ matrix.arch }}${{ matrix.shard
+      && format(' ({0})', matrix.shard) || '' }}
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15-xlarge
+            friendlyName: macOS
+            arch: arm64
+            shard: '1/2'
+          - os: macos-15-xlarge
+            friendlyName: macOS
+            arch: arm64
+            shard: '2/2'
+          - os: windows-x64-large
+            friendlyName: Windows
+            arch: x64
+            shard: '1/6'
+          - os: windows-x64-large
+            friendlyName: Windows
+            arch: x64
+            shard: '2/6'
+          - os: windows-x64-large
+            friendlyName: Windows
+            arch: x64
+            shard: '3/6'
+          - os: windows-x64-large
+            friendlyName: Windows
+            arch: x64
+            shard: '4/6'
+          - os: windows-x64-large
+            friendlyName: Windows
+            arch: x64
+            shard: '5/6'
+          - os: windows-x64-large
+            friendlyName: Windows
+            arch: x64
+            shard: '6/6'
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ inputs.repository || github.repository }}
+          ref: ${{ inputs.ref }}
+          submodules: recursive
+      - uses: ./.github/actions/setup-ci-environment
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          arch: ${{ matrix.arch }}
+          update-submodules: 'false'
+      - name: Prepare testing environment
+        run: npm run test:setup
+        env:
+          npm_config_arch: ${{ matrix.arch }}
+      - name: Run unit tests
+        run:
+          ${{ matrix.shard != '' && format('npm run test:unit --
+          --test-shard={0}', matrix.shard) || 'npm run test:unit' }}
+  unit-tests-result:
+    name: Unit Tests
+    needs: unit-tests
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Require all unit test shards to pass
+        shell: bash
+        env:
+          UNIT_TESTS_RESULT: ${{ needs.unit-tests.result }}
+        run: |
+          if [[ "$UNIT_TESTS_RESULT" != success ]]; then
+            echo "::error::Unit test matrix result: $UNIT_TESTS_RESULT"
+            exit 1
+          fi
   e2e-smoke:
     name: E2E Smoke ${{ matrix.friendlyName }} ${{ matrix.arch }}
     runs-on: ${{ matrix.os }}
@@ -214,7 +357,7 @@ jobs:
           - os: macos-15-xlarge
             friendlyName: macOS
             arch: arm64
-          - os: windows-2022
+          - os: windows-x64-large
             friendlyName: Windows
             arch: x64
     timeout-minutes: 60
@@ -232,6 +375,7 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           arch: ${{ matrix.arch }}
           install-ffmpeg: 'true'
+          update-submodules: 'false'
       - name: Validate notarization API-key secrets
         if:
           runner.os == 'macOS' && contains(fromJSON('["production", "beta",
@@ -297,6 +441,7 @@ jobs:
         run: npm run package
         env:
           npm_config_arch: ${{ matrix.arch }}
+          DESKTOP_SKIP_MSI: '1'
           AZURE_TENANT_ID: ${{ secrets.AZURE_CODE_SIGNING_TENANT_ID }}
           AZURE_CLIENT_ID: ${{ secrets.AZURE_CODE_SIGNING_CLIENT_ID }}
       - name: Install app on macOS

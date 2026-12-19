@@ -1,4 +1,3 @@
-import { AssistedCommitPushError } from '../git/assisted-commit-push'
 import {
   AssistedCommitRunState,
   isAssistedCommitRepositoryLocked,
@@ -53,7 +52,9 @@ export class AssistedCommitState {
     const run = this.runs.get(repository.id)
     const state = this.cache.get(repository).changesState.assistedCommit
     return run?.repository.path === repository.path &&
-      (!run.finished || (state.kind === 'error' && state.retry !== null))
+      (!run.finished ||
+        run.selectionReaders.size > 0 ||
+        (state.kind === 'error' && state.retry !== null))
       ? run
       : undefined
   }
@@ -83,15 +84,13 @@ export class AssistedCommitState {
     selectionNeedsReview: boolean,
     notify: boolean = true
   ): ErrorWithMetadata {
-    const existing = this.cache.get(run.repository).changesState.assistedCommit
-    if (existing.kind === 'push-error' && run.finalized) {
-      return this.failPush(
-        run,
-        new Error(existing.error.message, {
-          cause: new AggregateError([existing.error, error]),
-        })
-      )
+    if (!run.finalized) {
+      run.metrics.diagnose(error)
+      if (retry === 'recovery') {
+        run.metrics.once('copilotAssistedCommitRecoveryRequiredCount')
+      }
     }
+    const existing = this.cache.get(run.repository).changesState.assistedCommit
     const preserved =
       existing.kind !== 'error'
         ? error
@@ -118,16 +117,7 @@ export class AssistedCommitState {
       runId: run.id,
       error: metadata,
       recovery: run.recovery,
-      pushed: run.pushSucceeded === true,
-      retry: run.pushPublicationPending
-        ? 'refresh'
-        : run.finalized &&
-          assistedCommitErrorCauses(error).some(
-            cause =>
-              cause instanceof AssistedCommitPushError && cause.publicationStale
-          )
-        ? null
-        : retry,
+      retry,
       selectionNeedsReview,
       settling: !run.finished,
     }
@@ -145,18 +135,13 @@ export class AssistedCommitState {
   public updateErrorSettlement(repository: Repository): void {
     const run = this.runs.get(repository.id)
     const state = this.cache.get(repository).changesState.assistedCommit
-    if (
-      run !== undefined &&
-      (state.kind === 'error' || state.kind === 'push-error') &&
-      state.runId === run.id
-    ) {
+    if (run !== undefined && state.kind === 'error' && state.runId === run.id) {
       this.cache.updateChangesState(repository, () => ({
         assistedCommit: {
           ...state,
           settling:
             !run.finished ||
-            (run.lease === undefined &&
-              this.selectionReaders.has(repository.id)),
+            (run.lease === undefined && run.selectionReaders.size > 0),
         },
       }))
     }
@@ -169,7 +154,7 @@ export class AssistedCommitState {
       !isAssistedCommitRepositoryLocked(
         this.cache.get(run.repository).changesState.assistedCommit
       ) &&
-      !this.selectionReaders.has(run.repository.id)
+      run.selectionReaders.size === 0
     ) {
       run.resourceProtection?.release()
       run.resourceProtection = undefined
@@ -178,15 +163,7 @@ export class AssistedCommitState {
 
   /** Extend physical protection without a gap between old and new dependencies. */
   public protect(run: IAssistedCommitRun, paths: ReadonlyArray<string>): void {
-    run.protectedPaths = [
-      ...new Set([
-        ...(run.protectedPaths ?? []),
-        ...paths,
-        ...(run.pushDestination?.kind === 'configured'
-          ? run.pushDestination.admissionPaths
-          : []),
-      ]),
-    ]
+    run.protectedPaths = [...new Set([...(run.protectedPaths ?? []), ...paths])]
     const protection = protectAssistedCommitResources(
       run.repository.path,
       run.protectedPaths,
@@ -206,7 +183,7 @@ export class AssistedCommitState {
       const state = this.cache.get(run.repository).changesState.assistedCommit
       if (
         !run.finished ||
-        this.selectionReaders.has(repository.id) ||
+        run.selectionReaders.size > 0 ||
         isAssistedCommitRepositoryLocked(state)
       ) {
         throw new ErrorWithMetadata(
@@ -239,7 +216,7 @@ export class AssistedCommitState {
           .assistedCommit
         if (
           run.finished &&
-          !this.selectionReaders.has(run.repository.id) &&
+          run.selectionReaders.size === 0 &&
           !isAssistedCommitRepositoryLocked(runState)
         ) {
           continue
@@ -268,8 +245,6 @@ export class AssistedCommitState {
       run.finalized ||
       state.kind === 'idle' ||
       state.kind === 'error' ||
-      state.kind === 'push-error' ||
-      state.kind === 'pushing' ||
       state.kind === 'rolling-back' ||
       state.kind === 'refreshing' ||
       state.kind === 'closing' ||
@@ -280,6 +255,9 @@ export class AssistedCommitState {
     this.cache.updateChangesState(run.repository, () => ({
       assistedCommit: { ...state, cancelRequested: true },
     }))
+    if (run.authorizationError === undefined) {
+      run.cancelledByUser = true
+    }
     try {
       run.controller.abort()
     } finally {
@@ -300,36 +278,6 @@ export class AssistedCommitState {
         }
       }
     }
-  }
-  /** Preserve actual push errors without converting accepted history into rollback. */
-  public failPush(run: IAssistedCommitRun, error: unknown): ErrorWithMetadata {
-    const existing = this.cache.get(run.repository).changesState.assistedCommit
-    const cause =
-      existing.kind === 'push-error' &&
-      !assistedCommitErrorCauses(error).includes(existing.error)
-        ? new AggregateError([existing.error, error])
-        : error
-    const failure =
-      cause === error && error instanceof Error
-        ? error
-        : new Error(error instanceof Error ? error.message : 'Push failed', {
-            cause,
-          })
-    const metadata = new ErrorWithMetadata(failure, {
-      repository: run.repository,
-    })
-    log.error('Assisted commit push failed; local commits were kept', metadata)
-    this.cache.updateChangesState(run.repository, () => ({
-      assistedCommit: {
-        kind: 'push-error',
-        runId: run.id,
-        error: metadata,
-        attempted: run.pushAttempted === true,
-        settling: !run.finished,
-      },
-    }))
-    this.events.changed()
-    return metadata
   }
   /** Retire reversible capabilities synchronously at verified acceptance. */
   public accept(

@@ -55,6 +55,21 @@ export interface IAssistedCommitCleanupToken {
   readonly id: string
 }
 
+/** Bounded sub-reasons for `unsafe-selection` failures. */
+export type AssistedCommitUnsafeSelectionDiagnostic =
+  | 'no-commit-delta'
+  | 'partial-conversion'
+  | 'submodule-or-conflict'
+  | 'repo-or-config'
+  | 'selection-or-file'
+
+/** Bounded diagnosis, preserving the existing transaction error code. */
+export type AssistedCommitErrorDiagnostic =
+  | 'commit-verification-failed'
+  | 'plan-rejected'
+  | 'repository-changed'
+  | AssistedCommitUnsafeSelectionDiagnostic
+
 /** A typed failure with its original cause and, when executing, recovery state. */
 export class AssistedCommitError extends Error {
   /** The stable failure classification for integration callers. */
@@ -63,6 +78,8 @@ export class AssistedCommitError extends Error {
   public readonly recovery: IAssistedCommitRecovery | undefined
   /** Retry owned temporary cleanup, including failures before capture completes. */
   public readonly cleanupToken: IAssistedCommitCleanupToken | undefined
+  /** Bounded diagnosis, preserving the existing transaction error code. */
+  public readonly diagnostic: AssistedCommitErrorDiagnostic | undefined
 
   public constructor(
     code: AssistedCommitErrorCode,
@@ -71,6 +88,7 @@ export class AssistedCommitError extends Error {
       readonly cause?: unknown
       readonly recovery?: IAssistedCommitRecovery
       readonly cleanupToken?: IAssistedCommitCleanupToken
+      readonly diagnostic?: AssistedCommitErrorDiagnostic
     }
   ) {
     super(message, { cause: options?.cause })
@@ -78,6 +96,7 @@ export class AssistedCommitError extends Error {
     this.code = code
     this.recovery = options?.recovery
     this.cleanupToken = options?.cleanupToken
+    this.diagnostic = options?.diagnostic
   }
 }
 

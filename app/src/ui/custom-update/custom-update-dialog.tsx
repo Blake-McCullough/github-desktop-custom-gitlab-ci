@@ -76,7 +76,7 @@ export class CustomUpdateDialog extends React.Component<
   private onOpenRelease = () => {
     const url = this.state.update.lastCheck?.latest?.htmlUrl
     if (url !== undefined) {
-      shell.openExternal(url)
+      shell.openInBrowser(url)
     }
   }
 

@@ -111,15 +111,17 @@ export async function createSelfSignedCertificate(
   addresses: ReadonlyArray<string>,
   days: number = 825
 ): Promise<ISelfSignedCertificate> {
-  const { privateKey, publicKey } =
-    await new Promise<crypto.KeyPairKeyObjectResult>((resolve, reject) =>
-      crypto.generateKeyPair(
-        'ec',
-        { namedCurve: 'prime256v1' },
-        (err, publicKey, privateKey) =>
-          err ? reject(err) : resolve({ publicKey, privateKey })
-      )
+  const { privateKey, publicKey } = await new Promise<{
+    publicKey: crypto.KeyObject
+    privateKey: crypto.KeyObject
+  }>((resolve, reject) =>
+    crypto.generateKeyPair(
+      'ec',
+      { namedCurve: 'prime256v1' },
+      (err, publicKey, privateKey) =>
+        err ? reject(err) : resolve({ publicKey, privateKey })
     )
+  )
 
   const serial = crypto.randomBytes(16)
   serial[0] &= 0x7f

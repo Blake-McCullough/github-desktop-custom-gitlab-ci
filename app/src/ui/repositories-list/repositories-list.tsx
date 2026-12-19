@@ -26,7 +26,6 @@ import memoizeOne from 'memoize-one'
 import { KeyboardShortcut } from '../keyboard-shortcut/keyboard-shortcut'
 import { loadGitLabMenuLinks } from './gitlab-menu-links'
 import { generateRepositoryListContextMenu } from '../repositories-list/repository-list-item-context-menu'
-import { enableWorktreeSupport } from '../../lib/feature-flag'
 import { SectionFilterList } from '../lib/section-filter-list'
 import { assertNever } from '../../lib/fatal-error'
 import { IAheadBehind } from '../../models/branch'
@@ -155,9 +154,8 @@ export class RepositoriesList extends React.Component<
 > {
   /**
    * A memoized function for grouping repositories for display
-   * in the FilterList. The group will not be recomputed as long
-   * as the provided list of repositories is equal to the last
-   * time the method was called (reference equality).
+   * in the FilterList. The groups will not be recomputed while the repositories,
+   * local state, recent repositories, and accounts have the same references.
    */
   private getRepositoryGroups = memoizeOne(
     (
@@ -165,7 +163,8 @@ export class RepositoriesList extends React.Component<
       localRepositoryStateLookup: ReadonlyMap<number, ILocalRepositoryState>,
       recentRepositories: ReadonlyArray<number>,
       customGroups: ReadonlyArray<ICustomRepositoryGroup>,
-      repositoryGroups: ReadonlyMap<number, string>
+      repositoryGroups: ReadonlyMap<number, string>,
+      accounts: ReadonlyArray<Account>
     ) => {
       if (repositories === null) {
         return []
@@ -183,7 +182,8 @@ export class RepositoriesList extends React.Component<
         : groupRepositories(
             repositories,
             localRepositoryStateLookup,
-            recentRepositories
+            recentRepositories,
+            accounts
           )
     }
   )
@@ -360,12 +360,20 @@ export class RepositoriesList extends React.Component<
 
   private getGroupLabel(group: RepositoryListGroup) {
     const { kind } = group
+    const qualifier =
+      kind === 'recent' || group.accountLogin === undefined
+        ? ''
+        : ` \u2014 ${
+            group.accountLogin === null
+              ? 'Unassociated'
+              : `@${group.accountLogin}`
+          }`
     if (kind === 'enterprise') {
-      return group.host
+      return group.host + qualifier
     } else if (kind === 'other') {
-      return 'Other'
+      return 'Other' + qualifier
     } else if (kind === 'dotcom') {
-      return group.owner.login
+      return group.owner.login + qualifier
     } else if (kind === 'recent') {
       return 'Recent'
     } else if (kind === 'custom') {
@@ -448,13 +456,9 @@ export class RepositoriesList extends React.Component<
       onViewOnGitHub: this.props.onViewOnGitHub,
       gitLabLinks,
       onOpenInBrowser: this.onOpenInBrowser,
-      onCreateWorktree: enableWorktreeSupport()
-        ? this.onCreateWorktree
-        : undefined,
+      onCreateWorktree: this.onCreateWorktree,
       onViewHistoryGraph: this.onViewHistoryGraph,
-      onShowWorktrees: enableWorktreeSupport()
-        ? this.onShowWorktrees
-        : undefined,
+      onShowWorktrees: this.onShowWorktrees,
       repository: item.repository,
       shellLabel: this.props.shellLabel,
       customGroups: this.state.customGroups,
@@ -484,7 +488,8 @@ export class RepositoriesList extends React.Component<
       this.props.localRepositoryStateLookup,
       this.props.recentRepositories,
       this.state.customGroups,
-      this.state.repositoryGroups
+      this.state.repositoryGroups,
+      this.props.accounts
     )
 
     // So there's two types of selection at play here. There's the repository
@@ -515,6 +520,7 @@ export class RepositoriesList extends React.Component<
             filterText: this.props.filterText,
             pipelineStatuses: this.state.pipelineStatuses,
             playingJobIds: this.state.playingJobIds,
+            accounts: this.props.accounts,
           }}
           onItemContextMenu={this.onItemContextMenu}
           getGroupAriaLabel={this.getGroupAriaLabelGetter(groups)}

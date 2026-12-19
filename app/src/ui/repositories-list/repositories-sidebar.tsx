@@ -59,7 +59,6 @@ import {
   IGitLabPipelineStatusMap,
   gitLabPipelineStatusStore,
 } from '../../lib/stores/gitlab-pipeline-status-store'
-import { enableWorktreeSupport } from '../../lib/feature-flag'
 import { showOpenDialog, showSaveDialog } from '../main-process-proxy'
 import {
   buildRepositoryExport,
@@ -526,14 +525,10 @@ export class RepositoriesSidebar extends React.PureComponent<
       onViewOnGitHub: this.props.onViewOnGitHub,
       gitLabLinks,
       onOpenInBrowser: this.onOpenInBrowser,
-      onCreateWorktree: enableWorktreeSupport()
-        ? this.onCreateWorktree
-        : undefined,
+      onCreateWorktree: this.onCreateWorktree,
       onViewHistoryGraph: this.onViewHistoryGraph,
       onMoveRepository: this.onMoveRepository,
-      onShowWorktrees: enableWorktreeSupport()
-        ? this.onShowWorktrees
-        : undefined,
+      onShowWorktrees: this.onShowWorktrees,
       repository,
       shellLabel: this.props.shellLabel,
       customGroups: this.state.customGroups,

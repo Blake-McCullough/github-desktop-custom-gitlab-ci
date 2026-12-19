@@ -12,6 +12,8 @@ import { ipcRenderer } from 'electron'
 import { act } from 'react-dom/test-utils'
 
 import { Account } from '../../../src/models/account'
+import { setupEmptyRepository } from '../../helpers/repositories'
+import { git } from '../../../src/lib/git'
 import { CommitMode } from '../../../src/models/commit-mode'
 import { ICopilotAssistedCommitRequest } from '../../../src/models/copilot-assisted-commit'
 import { DefaultCommitMessage } from '../../../src/models/commit-message'
@@ -71,7 +73,7 @@ type CommitMessageTestInstance = {
   ) => Promise<void>
 }
 
-function createAccount() {
+function createAccount(features?: ReadonlyArray<string>) {
   return new Account(
     'mona',
     'https://api.github.com',
@@ -83,7 +85,7 @@ function createAccount() {
     'free',
     'https://copilot-proxy.githubusercontent.com',
     true,
-    ['desktop_copilot_generate_commit_message']
+    features
   )
 }
 
@@ -157,6 +159,7 @@ function createProps(
     onCancelGenerateCommitMessage: () => {},
     onCommitMessageFocusSet: () => {},
     onRefreshAuthor: () => {},
+    onUpdateCommitEmail: async () => {},
     onShowPopup: () => {},
     onShowFoldout: () => {},
     onCommitSpellcheckEnabledChanged: () => {},
@@ -219,7 +222,191 @@ afterEach(() => {
 })
 
 describe('CommitMessage', () => {
-  it('does not allow cancelling commit message generation when the Copilot SDK is disabled', async () => {
+  it('checks managed email attribution and updates the account rather than suggesting Git configuration', async () => {
+    const account = createAccount()
+    const original = createRepository()
+    const repository = new Repository(
+      original.path,
+      original.id,
+      original.gitHubRepository,
+      false,
+      null,
+      {},
+      false,
+      undefined,
+      undefined,
+      account.login
+    )
+    let updatedEmail = ''
+    let popup: Popup | undefined
+    const initial = createProps({
+      repository,
+      repositoryAccount: account,
+      commitIdentityMode: 'desktop',
+      commitAuthor: new CommitIdentity(
+        'Custom name',
+        'custom@example.com',
+        new Date()
+      ),
+      onUpdateCommitEmail: async email => {
+        updatedEmail = email
+      },
+      onShowPopup: value => {
+        popup = value
+      },
+    })
+    const view = render(<CommitMessage {...initial} />)
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Commit may be misattributed. View warning.',
+      })
+    )
+    assert.ok(screen.getByText(/account's managed commit identity/))
+    fireEvent.click(screen.getByRole('button', { name: /Update [Ee]mail/ }))
+    await waitFor(() =>
+      assert.strictEqual(updatedEmail, '1+mona@users.noreply.github.com')
+    )
+
+    view.rerender(
+      <CommitMessage {...initial} repositoryAccount={null} accounts={[]} />
+    )
+    fireEvent.click(
+      screen.getByRole('button', { name: 'View commit author information' })
+    )
+    assert.ok(screen.getByText(/Sign in to check whether this email/))
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: __DARWIN__ ? 'Edit Account Identity' : 'Edit account identity',
+      })
+    )
+    assert.strictEqual(popup?.type, PopupType.Preferences)
+  })
+
+  it('keeps Git attribution controls for unassigned repositories in managed mode', async t => {
+    const repository = await setupEmptyRepository(t)
+    await git(
+      ['config', '--local', 'user.email', 'git@example.com'],
+      repository.path,
+      'setLocalEmail'
+    )
+    render(
+      <CommitMessage
+        {...createProps({
+          repository,
+          commitIdentityMode: 'desktop',
+          commitAuthor: new CommitIdentity(
+            'Git name',
+            'git@example.com',
+            new Date()
+          ),
+        })}
+      />
+    )
+    fireEvent.click(
+      screen.getByRole('button', { name: 'View commit author information' })
+    )
+    await waitFor(() =>
+      assert.ok(screen.getByText(/update your local git configuration/))
+    )
+    assert.equal(screen.queryByText(/assigned account/), null)
+  })
+
+  it('offers the generation button and menu without rollout flags when Desktop entitlement is enabled', () => {
+    const component = new CommitMessage(
+      createProps({ isGeneratingCommitMessage: false })
+    )
+    assert.ok(component['renderCopilotButton']())
+    assert.strictEqual(
+      component['getGenerateCommitMessageMenuItem']()?.enabled,
+      true
+    )
+  })
+
+  it(
+    'clears the committed draft before automatic push and preserves edits made during push',
+    { timeout: 30000 },
+    async t => {
+      const { writeFile } = await import('fs/promises')
+      const { join } = await import('path')
+      const { seed } = await import('../../helpers/assisted-commit')
+      const { addBareRemote } = await import(
+        '../../helpers/assisted-commit-push'
+      )
+      const { createAssistedCommitRunHarness } = await import(
+        '../../helpers/assisted-commit-run'
+      )
+      const { deferred } = await import('../../helpers/copilot-assisted-commit')
+      const source = await seed(t, { file: 'before\n' })
+      await addBareRemote(t, source)
+      await writeFile(join(source.path, 'file'), 'after\n')
+      const h = await createAssistedCommitRunHarness(t)
+      const repository = await h.register(source)
+      h.dispatcher.setCommitMode(repository, 'manual')
+      h.dispatcher.setPushAfterCommit(repository, true)
+      const refresh = t.mock.method(h.appStore, '_refreshRepository')
+      const started = deferred<void>()
+      const finish = deferred<void>()
+      const push = t.mock.method(h.appStore, '_push', async () => {
+        started.resolve()
+        await finish.promise
+      })
+      const commits: Promise<boolean>[] = []
+      let completed = 0
+      const view = render(
+        <CommitMessage
+          {...createProps({
+            repository,
+            isGeneratingCommitMessage: false,
+            commitMessage: {
+              summary: 'First commit',
+              description: 'First details',
+              timestamp: Date.now(),
+            },
+            onCreateCommit: context => {
+              const commit = h.dispatcher.commitIncludedChanges(
+                repository,
+                context
+              )
+              commits.push(commit)
+              return commit
+            },
+            onSuccessfulCommitCreated: () => completed++,
+          })}
+        />
+      )
+      try {
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Commit 1 file to main' })
+        )
+        await started.promise
+        const summary = screen.getByRole('combobox', { name: 'Commit summary' })
+        const description = screen.getByRole('combobox', {
+          name: 'Commit description',
+        })
+        assert.ok(summary instanceof HTMLInputElement)
+        assert.ok(description instanceof HTMLTextAreaElement)
+        assert.strictEqual(completed, 1)
+        assert.strictEqual(summary.value, '')
+        assert.strictEqual(description.value, '')
+        fireEvent.change(summary, { target: { value: 'Next commit' } })
+        fireEvent.change(description, { target: { value: 'Next details' } })
+        finish.resolve()
+        await Promise.all(push.mock.calls.map(call => call.result))
+        await Promise.all(commits)
+        assert.strictEqual(summary.value, 'Next commit')
+        assert.strictEqual(description.value, 'Next details')
+        assert.strictEqual(completed, 1)
+      } finally {
+        finish.resolve()
+        await Promise.all(push.mock.calls.map(call => call.result))
+        await Promise.all(commits)
+        await Promise.all(refresh.mock.calls.map(call => call.result))
+        view.unmount()
+      }
+    }
+  )
+
+  it('allows cancelling commit message generation without SDK rollout or preview flags', async () => {
     delete process.env[PreviewFeaturesEnv]
 
     let cancelCount = 0
@@ -235,15 +422,15 @@ describe('CommitMessage', () => {
 
     const buttonProps = getCopilotButtonProps(component)
 
-    assert.equal(buttonProps.ariaLabel, 'Generating commit details…')
-    assert.equal(buttonProps.disabled, true)
+    assert.equal(buttonProps.ariaLabel, 'Cancel generating commit details')
+    assert.equal(buttonProps.disabled, false)
 
     await clickCopilotButton(component)
 
-    assert.equal(cancelCount, 0)
+    assert.equal(cancelCount, 1)
   })
 
-  it('allows cancelling commit message generation when the Copilot SDK is enabled', async () => {
+  it('also allows cancelling commit message generation with preview features enabled', async () => {
     process.env[PreviewFeaturesEnv] = '1'
 
     let cancelCount = 0
@@ -362,6 +549,35 @@ describe('CommitMessage', () => {
       fireEvent.click(screen.getByText('Commit', { selector: '.option-title' }))
     }
 
+    it('reports real choices, not restored modes, no-op selection, rerenders or busy input', () => {
+      let opened = 0
+      const switches: CommitMode[] = []
+      const { rerender } = renderWithCommitModes({
+        commitMode: 'copilot',
+        onCommitModeDropdownOpened: () => opened++,
+        onCommitModeChanged: mode => switches.push(mode),
+      })
+      assert.strictEqual(opened, 0)
+      assert.deepStrictEqual(switches, [])
+      switchToCopilotMode()
+      assert.strictEqual(opened, 1)
+      assert.deepStrictEqual(switches, [])
+      rerender({ commitMode: 'manual' })
+      assert.deepStrictEqual(switches, [])
+      const button = screen.getByRole('button', {
+        name: 'Choose how to commit',
+      })
+      fireEvent.keyDown(button, { key: 'ArrowUp' })
+      fireEvent.keyDown(screen.getByRole('menu'), { key: 'Enter' })
+      assert.strictEqual(opened, 2)
+      assert.deepStrictEqual(switches, ['copilot'])
+      rerender({ commitMode: 'copilot', isCommitting: true })
+      fireEvent.click(button)
+      fireEvent.keyDown(button, { key: 'ArrowDown' })
+      assert.strictEqual(opened, 2)
+      assert.deepStrictEqual(switches, ['copilot'])
+    })
+
     it('does not offer commit modes when Copilot-assisted commits are unavailable', () => {
       storeCommitMode(createMountableRepository(), 'copilot')
       const { requests, props } = renderWithCommitModes({
@@ -375,6 +591,20 @@ describe('CommitMessage', () => {
       assert.ok(screen.getByRole('combobox', { name: 'Commit summary' }))
       assert.strictEqual(getCommitMode(props.repository), 'copilot')
       assert.strictEqual(requests.length, 0)
+    })
+
+    it('offers assisted commit modes for a production account in the rollout', t => {
+      const previousChannel = __RELEASE_CHANNEL__
+      Object.assign(globalThis, { __RELEASE_CHANNEL__: 'production' })
+      t.after(() => {
+        Object.assign(globalThis, { __RELEASE_CHANNEL__: previousChannel })
+      })
+      const { rerender } = renderWithCommitModes()
+      delete process.env[PreviewFeaturesEnv]
+      rerender({
+        accounts: [createAccount(['desktop_copilot_assisted_commits'])],
+      })
+      assert.ok(screen.getByRole('button', { name: 'Choose how to commit' }))
     })
 
     it('does not offer commit modes when the feature is disabled', () => {
@@ -654,11 +884,14 @@ describe('CommitMessage', () => {
       fireEvent.click(
         screen.getByRole('button', { name: 'Choose how to commit' })
       )
-      assert.strictEqual(
-        screen
-          .getByRole('menuitemradio', { name: /Commit with Copilot/ })
-          .getAttribute('aria-checked'),
-        'true'
+      const copilotModeOption = screen.getByRole('menuitemradio', {
+        name: /Commit with Copilot/,
+      })
+      assert.strictEqual(copilotModeOption.getAttribute('aria-checked'), 'true')
+      assert.ok(
+        screen.getByText(
+          'Copilot groups the selected changes into one or more commits and writes a message for each.'
+        )
       )
 
       fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
@@ -915,7 +1148,7 @@ describe('CommitMessage', () => {
             account.name,
             'free',
             account.copilotEndpoint,
-            true,
+            undefined,
             []
           ),
         ],
@@ -1751,37 +1984,6 @@ describe('CommitMessage', () => {
         false,
       ],
       [{ kind: 'rolling-back', runId: 'run' }, true, true, 'Cancel', true],
-      [
-        {
-          kind: 'preparing-push',
-          runId: 'run',
-          cancelRequested: false,
-          canCancel: true,
-        },
-        true,
-        true,
-        'Cancel',
-        false,
-      ],
-      ...([false, true] as const).map(
-        settling =>
-          [
-            {
-              kind: 'push-error',
-              runId: 'push-run',
-              attempted: true,
-              settling,
-              error: new ErrorWithMetadata(
-                new Error('Actual push rejection'),
-                {}
-              ),
-            },
-            false,
-            settling,
-            'Retry push',
-            settling,
-          ] as const
-      ),
       ...(['recovery', 'refresh', null] as const).map(
         retry =>
           [
@@ -1826,7 +2028,6 @@ describe('CommitMessage', () => {
           assistedCommitState: state,
           onCancelCopilotAssistedCommits: () => acted++,
           onRetryCopilotAssistedCommitRecovery: () => acted++,
-          onRetryCopilotAssistedCommitPush: () => acted++,
           onDismissCopilotAssistedCommitError: () => acted++,
           onAssistedCommitErrorDetails: () => {},
         })
@@ -1872,38 +2073,12 @@ describe('CommitMessage', () => {
             })
           )
         }
-        if (state.kind === 'error' || state.kind === 'push-error') {
+        if (state.kind === 'error') {
           assert.ok(panel.contains(screen.getByRole('alert')))
           assert.ok(screen.getByRole('button', { name: 'Details' }))
         }
       })
     }
-
-    it('keeps the panel gear disabled during pushing without exposing rollback Cancel', t => {
-      const menu = t.mock.method(ipcRenderer, 'invoke', async () => null)
-      const { view } = renderWithCommitModes({
-        commitMode: 'copilot',
-        isCreatingCopilotAssistedCommits: true,
-        assistedCommitState: {
-          kind: 'pushing',
-          runId: 'push-run',
-          phase: 'push',
-          progress: null,
-        },
-      })
-      const gear = screen.getByRole('button', {
-        name: 'Configure commit options',
-      })
-      const panel = view.container.querySelector(
-        '.copilot-commit-panel.with-options'
-      )
-      assert.ok(panel?.contains(gear))
-      assert.strictEqual(gear.getAttribute('aria-disabled'), 'true')
-      fireEvent.click(gear)
-      assert.strictEqual(menu.mock.callCount(), 0)
-      assert.strictEqual(screen.queryByRole('button', { name: 'Cancel' }), null)
-      assert.ok(screen.getByText('Pushing commits…', { selector: '.title' }))
-    })
 
     it('restores summary focus when leaving the focused panel options control', () => {
       const { rerender } = renderWithCommitModes({ commitMode: 'copilot' })
@@ -2104,13 +2279,13 @@ describe('CommitMessage', () => {
       )
     })
 
-    it('exposes the repository push choice as an assisted-only checkbox and freezes it while busy', async t => {
+    it('shares the repository push checkbox across modes and freezes it while busy', async t => {
       const { menus, select } = captureOptionsMenu(t)
       const choices: boolean[] = []
       const { view, rerender } = renderWithCommitModes({
         commitMode: 'copilot',
-        pushAfterAssistedCommit: true,
-        onPushAfterAssistedCommitChanged: enabled => choices.push(enabled),
+        pushAfterCommit: true,
+        onPushAfterCommitChanged: enabled => choices.push(enabled),
       })
       select('Push after committing')
       await waitFor(() => assert.deepStrictEqual(choices, [false]))
@@ -2140,85 +2315,26 @@ describe('CommitMessage', () => {
       await waitFor(() => assert.strictEqual(menus.length, 2))
       assert.strictEqual(
         menus[1].some(item => item.label === 'Push after committing'),
+        true
+      )
+      await waitFor(() => assert.deepStrictEqual(choices, [false, false]))
+      rerender({
+        commitMode: 'copilot',
+        pushAfterCommit: false,
+      })
+      select('Push after committing')
+      assert.strictEqual(
+        menus[2].find(item => item.label === 'Push after committing')?.checked,
         false
       )
-      assert.deepStrictEqual(choices, [false])
-    })
-
-    it('keeps push retry reachable with no selection, manual preference, and no AI account', async () => {
-      let retried = 0
-      let generated = 0
-      renderWithCommitModes({
-        commitMode: 'manual',
-        accounts: [],
-        repositoryAccount: null,
-        anyFilesSelected: false,
-        filesSelected: [],
-        assistedCommitState: {
-          kind: 'push-error',
-          runId: 'push-run',
-          error: new ErrorWithMetadata(new Error('Actual push rejection'), {}),
-          attempted: true,
-          settling: false,
-        },
-        onRetryCopilotAssistedCommitPush: () => retried++,
-        onCreateCopilotAssistedCommits: () => generated++,
-      })
-      assert.ok(screen.getByRole('alert'))
-      assert.strictEqual(screen.queryByText('Actual push rejection'), null)
-      assert.ok(
-        screen.getByText('All commits from this run were kept locally.')
-      )
-      fireEvent.click(screen.getByRole('button', { name: 'Retry push' }))
-      assert.strictEqual(retried, 1)
-      assert.strictEqual(generated, 0)
+      await waitFor(() => assert.deepStrictEqual(choices, [false, false, true]))
+      rerender({ commitMode: 'manual', canPushAfterCommit: false })
+      select('Push after committing')
       assert.strictEqual(
-        screen.queryByRole('button', { name: 'Retry rollback' }),
-        null
+        menus[3].find(item => item.label === 'Push after committing')?.enabled,
+        false
       )
-    })
-
-    it('keeps acknowledged push errors and Dismiss visible without changing Manual preference or requiring AI', () => {
-      const repository = createMountableRepository()
-      storeCommitMode(repository, 'manual')
-      let dismissed = 0
-      let details = 0
-      const { rerender } = renderWithCommitModes({
-        repository,
-        commitMode: 'manual',
-        accounts: [],
-        repositoryAccount: null,
-        anyFilesSelected: false,
-        filesSelected: [],
-        assistedCommitState: {
-          kind: 'error',
-          runId: 'acknowledged-push',
-          error: new ErrorWithMetadata(
-            new Error('Actual stale refresh refusal'),
-            {}
-          ),
-          pushed: true,
-          retry: null,
-          selectionNeedsReview: false,
-          settling: false,
-        },
-        onDismissCopilotAssistedCommitError: () => dismissed++,
-        onAssistedCommitErrorDetails: () => details++,
-      })
-      assert.ok(screen.getByRole('alert'))
-      assert.strictEqual(
-        screen.queryByText('Actual stale refresh refusal'),
-        null
-      )
-      assert.ok(screen.getByText('Commits pushed'))
-      fireEvent.click(screen.getByRole('button', { name: 'Details' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
-      assert.strictEqual(details, 1)
-      assert.strictEqual(dismissed, 1)
-      assert.strictEqual(getCommitMode(repository), 'manual')
-      rerender({ assistedCommitState: { kind: 'idle' } })
-      assert.ok(screen.getByRole('combobox', { name: 'Commit summary' }))
-      assert.strictEqual(getCommitMode(repository), 'manual')
+      assert.deepStrictEqual(choices, [false, false, true])
     })
 
     it('keeps co-author editing reachable and includes trailers and options in assisted requests', () => {

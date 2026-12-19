@@ -101,8 +101,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.prepare.outputs.tag }}
           TITLE:
-            GitHub Desktop Custom GitLab CI ${{ needs.prepare.outputs.base }} (build ${{
-            github.run_number }})
+            GitHub Desktop Custom GitLab CI ${{ needs.prepare.outputs.base }}
+            (build ${{ github.run_number }})
         run: |
           gh release create "$TAG" release/* \
             --target "$GITHUB_SHA" \

@@ -9,6 +9,7 @@ import {
 } from 'desktop-notifications'
 import {
   getNotificationsPermission,
+  openNotificationSettings,
   requestNotificationsPermission,
 } from '../main-process-proxy'
 import { IPipelineNotificationSettings } from '../../lib/gitlab/pipeline-notifications'
@@ -145,7 +146,7 @@ export class Notifications extends React.Component<
           <span className="warning-icon">⚠️</span> GitHub Desktop Custom GitLab
           CI has no permission to display notifications. Please, enable them in
           the{' '}
-          <LinkButton uri={notificationSettingsURL}>
+          <LinkButton onClick={openNotificationSettings}>
             Notifications Settings
           </LinkButton>
           .
@@ -162,7 +163,7 @@ export class Notifications extends React.Component<
         {' '}
         Make sure notifications are {verb} for GitHub Desktop Custom GitLab CI
         in the{' '}
-        <LinkButton uri={notificationSettingsURL}>
+        <LinkButton onClick={openNotificationSettings}>
           Notifications Settings
         </LinkButton>
         .

@@ -132,12 +132,12 @@ code {
 }
 
 $status-colors: (
-  green: #1a7f37,
-  red: #cf222e,
-  blue: #0969da,
-  yellow: #9a6700,
-  grey: #6e7781,
-  purple: #8250df,
+  'green': #1a7f37,
+  'red': #cf222e,
+  'blue': #0969da,
+  'yellow': #9a6700,
+  'grey': #6e7781,
+  'purple': #8250df,
 );
 
 @each $name, $color in $status-colors {

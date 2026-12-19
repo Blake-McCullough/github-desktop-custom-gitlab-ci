@@ -36,7 +36,7 @@ import { PipelineGraphView } from './pipeline-graph-view'
 import { TestsView } from './tests-view'
 import { failuresBySuite } from '../lib/gitlab/test-report'
 import {
-  openExternal,
+  openInBrowser,
   showSaveDialogForWindow,
   writeClipboardText,
 } from '../ui/main-process-proxy'
@@ -653,7 +653,7 @@ export class PipelineApp extends React.Component<
   }
   private onOpenPipeline = () => {
     if (this.state.pipeline?.webUrl) {
-      openExternal(this.state.pipeline.webUrl)
+      openInBrowser(this.state.pipeline.webUrl)
     }
   }
 
@@ -954,7 +954,7 @@ export class PipelineApp extends React.Component<
               type="button"
               disabled={job.webUrl.length === 0}
               onClick={this.getActionHandler(`${job.id}:open`, () =>
-                openExternal(job.webUrl)
+                openInBrowser(job.webUrl)
               )}
             >
               Open in browser

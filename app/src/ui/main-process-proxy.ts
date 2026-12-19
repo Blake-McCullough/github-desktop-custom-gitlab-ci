@@ -207,7 +207,8 @@ export async function showFolderContents(
   }
 }
 
-export const openExternal = invokeProxy('open-external', 1)
+/** Opens an HTTP(S) URL, validated by the main process, in the default browser. */
+export const openInBrowser = invokeProxy('open-in-browser', 1)
 
 /** Open (or focus) the window for a GitLab pipeline. */
 export const showPipelineWindow = sendProxy('show-pipeline-window', 1)
@@ -250,7 +251,6 @@ export const confirmRemoteAccessAction = invokeProxy('remote-access-confirm', 1)
 
 /** The menu items whose shortcuts can be changed in Preferences. */
 export const getMenuShortcuts = invokeProxy('get-menu-shortcuts', 0)
-
 export const moveItemToTrash = invokeProxy('move-to-trash', 1)
 
 const writeClipboardTextProxy = invokeProxy('write-clipboard-text', 1)
@@ -519,6 +519,12 @@ export const getNotificationsPermission = invokeProxy(
 /** Tell the main process to request the app's permission to display notifications */
 export const requestNotificationsPermission = invokeProxy(
   'request-notifications-permission',
+  0
+)
+
+/** Opens the operating system's notification settings using a fixed destination. */
+export const openNotificationSettings = invokeProxy(
+  'open-notification-settings',
   0
 )
 

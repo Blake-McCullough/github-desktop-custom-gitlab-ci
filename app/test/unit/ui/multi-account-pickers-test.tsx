@@ -276,7 +276,7 @@ function repositoryFor(owner: string, name: string, host = 'github.com') {
 }
 
 describe('Clone Repository across accounts', () => {
-  it('shows one GitHub tab with an account picker and a URL tab', async t => {
+  it('shows one GitHub tab with an account picker, a URL tab and the GitLab tab', async t => {
     const { view } = await renderClone(t, {
       accounts: [enterpriseCarol, alice],
       apiRepositories: new Map(),
@@ -285,7 +285,7 @@ describe('Clone Repository across accounts', () => {
     const tabs = screen
       .getAllByRole('tab', { hidden: true })
       .map(tab => tab.textContent)
-    assert.deepStrictEqual(tabs, ['GitHub', 'URL'])
+    assert.deepStrictEqual(tabs, ['GitHub', 'URL', 'GitLab'])
     // GitHub.com accounts come first in the picker, so they're the default.
     assert.strictEqual(selectedLogin(view.container), '@alice')
 
@@ -330,6 +330,42 @@ describe('Clone Repository across accounts', () => {
     screen.getByRole('button', {
       name: /Sign in to GitHub Enterprise/i,
       hidden: true,
+    })
+  })
+
+  it('hides the account picker and clones with the sole account', async t => {
+    const aliceRepository = repositoryFor('alice', 'alice-repo')
+    const { view, clone } = await renderClone(t, {
+      accounts: [alice],
+      apiRepositories: new Map([
+        [alice, { repositories: [aliceRepository], loading: false }],
+      ]),
+    })
+
+    const item = await waitFor(() =>
+      screen.getByRole('option', { name: /alice\/alice-repo/, hidden: true })
+    )
+    assert.strictEqual(view.container.querySelector('.account-picker'), null)
+
+    clickRepository(item)
+    const cloneButton = screen.getByRole('button', {
+      name: 'Clone',
+      hidden: true,
+    })
+    await waitFor(() =>
+      assert.strictEqual(cloneButton.getAttribute('aria-disabled'), null)
+    )
+    const form = view.container.querySelector('form')
+    assert.ok(form)
+    fireEvent.submit(form)
+
+    await waitFor(() => assert.strictEqual(clone.mock.callCount(), 1))
+    const [url, , options] = clone.mock.calls[0].arguments
+    assert.strictEqual(url, 'https://github.com/alice/alice-repo.git')
+    assert.deepStrictEqual(options, {
+      defaultBranch: undefined,
+      account: { endpoint, login: 'alice' },
+      fromCloneDialog: true,
     })
   })
 
@@ -384,6 +420,7 @@ describe('Clone Repository across accounts', () => {
     assert.deepStrictEqual(options, {
       defaultBranch: undefined,
       account: { endpoint: enterpriseEndpoint, login: 'carol' },
+      fromCloneDialog: true,
     })
   })
 

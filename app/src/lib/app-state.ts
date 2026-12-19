@@ -12,6 +12,7 @@ import type {
   ICopilotSkippedFile,
 } from './copilot-conflict-resolution'
 import { Account, IAccountIdentity } from '../models/account'
+import { ICommitIdentitySettings } from './managed-commit-identity'
 import { CommitIdentity } from '../models/commit-identity'
 import { IDiff, ImageDiffType } from '../models/diff'
 import { Repository, ILocalRepositoryState } from '../models/repository'
@@ -94,6 +95,7 @@ export type PossibleSelections =
 /** All of the shared app state. */
 export interface IAppState {
   readonly accounts: ReadonlyArray<Account>
+  readonly commitIdentitySettings: ICommitIdentitySettings
   /**
    * The current list of repositories tracked in the application
    */
@@ -830,8 +832,8 @@ export interface IChangesState {
   /** The repository's preferred commit mode, even when assisted commits are unavailable. */
   readonly commitMode: CommitMode
 
-  /** Explicit per-repository opt-in. Does not affect manual commits. */
-  readonly pushAfterAssistedCommit: boolean
+  /** Shared per-repository opt-in for ordinary manual and assisted commits. */
+  readonly pushAfterCommit: boolean
 
   /** The repository's awaited assisted run, independent of the selected repository and mounted UI. */
   readonly assistedCommit: AssistedCommitRunState

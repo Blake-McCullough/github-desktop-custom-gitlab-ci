@@ -1,7 +1,7 @@
 import assert from 'node:assert'
 import { before, beforeEach, describe, it, mock } from 'node:test'
 import * as React from 'react'
-import { Account } from '../../../src/models/account'
+import { Account, getAccountKey } from '../../../src/models/account'
 import { GitHubRepository } from '../../../src/models/github-repository'
 import { Owner } from '../../../src/models/owner'
 import { Repository } from '../../../src/models/repository'
@@ -46,7 +46,11 @@ before(() => {
 
 beforeEach(() => setConfigValue.mock.resetCalls())
 
-function createRepository(login: string | null = null, github = true) {
+function createRepository(
+  login: string | null = null,
+  github = true,
+  accountEndpoint: string | null = null
+) {
   return new Repository(
     '/repository',
     1,
@@ -59,11 +63,15 @@ function createRepository(login: string | null = null, github = true) {
     false,
     undefined,
     undefined,
-    login
+    login,
+    accountEndpoint
   )
 }
 
-async function renderSettings(repository = createRepository()) {
+async function renderSettings(
+  repository = createRepository(),
+  accounts: ReadonlyArray<Account> = [personal, work, enterprise]
+) {
   const { RepositorySettings } = await import(
     '../../../src/ui/repository-settings/repository-settings'
   )
@@ -72,6 +80,7 @@ async function renderSettings(repository = createRepository()) {
   >(async (_, login) => createRepository(login))
   const setRemoteURL = mock.fn<Dispatcher['setRemoteURL']>(async () => {})
   const refreshAuthor = mock.fn<Dispatcher['refreshAuthor']>(async () => {})
+  const incrementMetric = mock.fn<Dispatcher['incrementMetric']>(async () => {})
   const onDismissed = mock.fn()
   const dispatcher: Pick<
     Dispatcher,
@@ -79,15 +88,17 @@ async function renderSettings(repository = createRepository()) {
     | 'setRemoteURL'
     | 'refreshAuthor'
     | 'updateRepositoryWorkflowPreferences'
+    | 'incrementMetric'
   > = {
     updateRepositoryAccount,
     setRemoteURL,
     refreshAuthor,
     updateRepositoryWorkflowPreferences: async () => {},
+    incrementMetric,
   }
   const props = {
     repository,
-    accounts: [personal, work, enterprise],
+    accounts,
     repositoryAccount: null,
     dispatcher: dispatcher as Dispatcher,
     remote,
@@ -100,6 +111,7 @@ async function renderSettings(repository = createRepository()) {
   return {
     ...view,
     onDismissed,
+    incrementMetric,
     updateRepositoryAccount,
     setRemoteURL,
     refreshAuthor,
@@ -167,6 +179,10 @@ describe('RepositorySettings account', () => {
     assert.deepStrictEqual(
       view.updateRepositoryAccount.mock.calls[0].arguments,
       [repository, 'work']
+    )
+    assert.deepStrictEqual(
+      view.incrementMetric.mock.calls.map(c => c.arguments[0]),
+      ['repositoryAccountChangedFromSettingsCount']
     )
     assert.strictEqual(setConfigValue.mock.callCount(), 0)
     assert.strictEqual(view.refreshAuthor.mock.callCount(), 0)
@@ -261,8 +277,52 @@ describe('RepositorySettings account', () => {
     assert.strictEqual(accountSelect().value, 'work')
   })
 
-  it('hides the selector for non-GitHub repositories', async () => {
-    await renderSettings(createRepository(null, false))
+  it('offers accounts on every host for repositories without a GitHub repository', async () => {
+    const repository = createRepository(null, false)
+    const view = await renderSettings(repository)
+    assert.deepStrictEqual(
+      Array.from(accountSelect().options).map(option => option.text),
+      [
+        'None (unassigned)',
+        '@personal (GitHub.com)',
+        '@work (GitHub.com)',
+        '@enterprise (enterprise.example.com)',
+      ]
+    )
+    fireEvent.change(accountSelect(), {
+      target: { value: getAccountKey(enterprise) },
+    })
+    save()
+    await waitFor(() =>
+      assert.strictEqual(view.onDismissed.mock.callCount(), 1)
+    )
+    assert.deepStrictEqual(
+      view.updateRepositoryAccount.mock.calls[0].arguments,
+      [repository, 'enterprise', enterprise.endpoint]
+    )
+  })
+
+  it('clears the account of a repository without a GitHub repository', async () => {
+    const repository = createRepository(
+      'enterprise',
+      false,
+      enterprise.endpoint
+    )
+    const view = await renderSettings(repository)
+    assert.strictEqual(accountSelect().value, getAccountKey(enterprise))
+    fireEvent.change(accountSelect(), { target: { value: '' } })
+    save()
+    await waitFor(() =>
+      assert.strictEqual(view.onDismissed.mock.callCount(), 1)
+    )
+    assert.deepStrictEqual(
+      view.updateRepositoryAccount.mock.calls[0].arguments,
+      [repository, null]
+    )
+  })
+
+  it('hides the selector for unassigned non-GitHub repositories without accounts', async () => {
+    await renderSettings(createRepository(null, false), [])
     assert.strictEqual(screen.queryByRole('combobox', { hidden: true }), null)
   })
 })

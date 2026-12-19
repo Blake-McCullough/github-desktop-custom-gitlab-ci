@@ -311,7 +311,7 @@ export class CommitListItem extends React.PureComponent<
       return
     }
     if (pipeline.webUrl !== undefined) {
-      shell.openExternal(pipeline.webUrl)
+      shell.openInBrowser(pipeline.webUrl)
     }
   }
 

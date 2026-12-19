@@ -17,6 +17,7 @@ import {
   AssistedCommitRunState,
   isAssistedCommitRepositoryLocked,
 } from '../../models/assisted-commit-run'
+import { isRepositoryAffectedByAssistedCommit } from '../../lib/git/repository-operation'
 import {
   assistedCommitRequestsEqual,
   freezeAssistedCommitRequest,
@@ -47,7 +48,6 @@ import {
   isAttributableEmailFor,
   lookupPreferredEmail,
 } from '../../lib/email'
-import { setGlobalConfigValue } from '../../lib/git/config'
 import { Popup, PopupType } from '../../models/popup'
 import { RepositorySettingsTab } from '../repository-settings/repository-settings'
 import { IdealSummaryLength } from '../../lib/wrap-rich-text-commit-message'
@@ -73,12 +73,9 @@ import { useRepoRulesLogic } from '../../lib/helpers/repo-rules'
 import { isDotCom } from '../../lib/endpoint-capabilities'
 import { WorkingDirectoryFileChange } from '../../models/status'
 import {
-  enableCommitMessageGeneration,
-  enableCopilotAssistedCommit,
-  enableCopilotSdkCommitMessageGeneration,
-  enableHooksEnvironment,
-} from '../../lib/feature-flag'
-import { getAccountForCommitMessageGeneration } from '../../lib/get-account-for-repository'
+  getAccountForCopilot,
+  getAccountForCopilotAssistedCommits,
+} from '../../lib/get-account-for-repository'
 import { AriaLiveContainer } from '../accessibility/aria-live-container'
 import { HookProgress } from '../../lib/git'
 import { assertNever } from '../../lib/fatal-error'
@@ -88,6 +85,8 @@ import {
 } from '../dropdown-select-button'
 import { CSSTransition } from 'react-transition-group'
 import { CopilotCommitPanel } from './copilot-commit-panel'
+import { CommitIdentityMode } from '../../lib/managed-commit-identity'
+import { getRepositoryAccountIdentity } from '../../models/repository'
 
 /** Duration (in milliseconds) of the transition between commit modes */
 const CommitModeTransitionDuration = 300
@@ -104,7 +103,7 @@ const commitModeOptions: ReadonlyArray<
     id: 'copilot',
     label: 'Commit with Copilot',
     description:
-      'Copilot splits the selected changes into commits and writes their messages.',
+      'Copilot groups the selected changes into one or more commits and writes a message for each.',
   },
 ]
 
@@ -127,6 +126,7 @@ interface ICreateCommitOptions {
 }
 
 interface ICommitMessageProps {
+  readonly commitIdentityMode?: CommitIdentityMode
   readonly onCreateCommit: (context: ICommitContext) => Promise<boolean>
   readonly branch: string | null
   readonly commitAuthor: CommitIdentity | null
@@ -149,8 +149,10 @@ interface ICommitMessageProps {
   /** Repository-owned preference. Omitted in manual-only contexts. */
   readonly commitMode?: CommitMode
   readonly onCommitModeChanged?: (mode: CommitMode) => void
-  readonly pushAfterAssistedCommit?: boolean
-  readonly onPushAfterAssistedCommitChanged?: (enabled: boolean) => void
+  readonly onCommitModeDropdownOpened?: () => void
+  readonly pushAfterCommit?: boolean
+  readonly canPushAfterCommit?: boolean
+  readonly onPushAfterCommitChanged?: (enabled: boolean) => void
   readonly repository: Repository
   readonly repositoryAccount: Account | null
   readonly autocompletionProviders: ReadonlyArray<IAutocompletionProvider<any>>
@@ -167,7 +169,6 @@ interface ICommitMessageProps {
   ) => Promise<ICopilotAssistedCommitRequest>
   readonly onCancelCopilotAssistedCommits?: () => void
   readonly onRetryCopilotAssistedCommitRecovery?: () => void
-  readonly onRetryCopilotAssistedCommitPush?: () => void
   readonly onDismissCopilotAssistedCommitError?: () => void
   readonly onAssistedCommitErrorDetails?: () => void
   readonly shouldShowGenerateCommitMessageCallOut?: boolean
@@ -245,6 +246,7 @@ interface ICommitMessageProps {
    * the repository state.
    */
   readonly onRefreshAuthor: () => void
+  readonly onUpdateCommitEmail: (email: string) => Promise<void>
 
   readonly onShowPopup: (popup: Popup) => void
   readonly onShowFoldout: (foldout: Foldout) => void
@@ -331,21 +333,19 @@ interface ICommitMessageState {
 }
 
 function isCopilotAssistedCommitAvailable(props: ICommitMessageProps) {
-  const account = getAccountForCommitMessageGeneration(
+  const account = getAccountForCopilotAssistedCommits(
     props.accounts,
     props.repository
   )
 
   return (
-    enableCopilotAssistedCommit() &&
     props.onCreateCopilotAssistedCommits !== undefined &&
     props.onCommitModeChanged !== undefined &&
     props.commitMode !== undefined &&
     props.commitToAmend === null &&
     !props.repository.isTutorialRepository &&
     account !== undefined &&
-    account.token.length > 0 &&
-    enableCopilotSdkCommitMessageGeneration(account)
+    account.token.length > 0
   )
 }
 
@@ -711,7 +711,19 @@ export class CommitMessage extends React.Component<
 
     const commitMode: CommitMode =
       option.id === 'copilot' ? 'copilot' : 'manual'
-    this.props.onCommitModeChanged?.(commitMode)
+    if (
+      this.props.onCommitModeChanged === undefined ||
+      commitMode === (this.isCopilotCommitMode ? 'copilot' : 'manual')
+    ) {
+      return
+    }
+    this.props.onCommitModeChanged(commitMode)
+  }
+
+  private onCommitModeDropdownOpened = () => {
+    if (this.isCopilotAssistedCommitAvailable && !this.isBusy) {
+      this.props.onCommitModeDropdownOpened?.()
+    }
   }
 
   /**
@@ -724,13 +736,6 @@ export class CommitMessage extends React.Component<
 
   /** Whether Copilot will be creating the commits. */
   private get isCopilotCommitMode() {
-    const state = this.props.assistedCommitState
-    if (
-      state?.kind === 'push-error' ||
-      (state?.kind === 'error' && state.pushed === true)
-    ) {
-      return true
-    }
     if (
       this.props.assistedCommitState !== undefined &&
       isAssistedCommitRepositoryLocked(this.props.assistedCommitState)
@@ -752,17 +757,14 @@ export class CommitMessage extends React.Component<
       this.props.isGeneratingCommitMessage === true ||
       this.props.isCreatingCopilotAssistedCommits === true ||
       (this.props.assistedCommitState !== undefined &&
-        isAssistedCommitRepositoryLocked(this.props.assistedCommitState))
+        isAssistedCommitRepositoryLocked(this.props.assistedCommitState)) ||
+      isRepositoryAffectedByAssistedCommit(this.props.repository.path)
     )
   }
 
   private canCreateCopilotAssistedCommits() {
     return (
       this.isCopilotCommitMode &&
-      !(
-        this.props.assistedCommitState?.kind === 'error' &&
-        this.props.assistedCommitState.pushed === true
-      ) &&
       this.isCopilotAssistedCommitAvailable &&
       this.props.repositoryMutationBlocked !== true &&
       (this.props.anyFilesSelected || this.props.allowEmptyCommit) &&
@@ -777,7 +779,7 @@ export class CommitMessage extends React.Component<
       readonly request: ICopilotAssistedCommitRequest
       readonly repository: Repository
       readonly authors: string
-      readonly pushAfterAssistedCommit: boolean
+      readonly pushAfterCommit: boolean
     }
   ) {
     const currentRequest: ICopilotAssistedCommitRequest = {
@@ -792,8 +794,7 @@ export class CommitMessage extends React.Component<
       (!this.mounted ||
         this.props.repository.id !== pending.repository.id ||
         this.props.repository.path !== pending.repository.path ||
-        (this.props.pushAfterAssistedCommit === true) !==
-          pending.pushAfterAssistedCommit ||
+        (this.props.pushAfterCommit === true) !== pending.pushAfterCommit ||
         !assistedCommitRequestsEqual(pending.request, currentRequest) ||
         JSON.stringify(this.props.coAuthors) !== pending.authors)
     ) {
@@ -812,7 +813,7 @@ export class CommitMessage extends React.Component<
       request: freezeAssistedCommitRequest(currentRequest),
       repository: this.props.repository,
       authors: JSON.stringify(this.props.coAuthors),
-      pushAfterAssistedCommit: this.props.pushAfterAssistedCommit === true,
+      pushAfterCommit: this.props.pushAfterCommit === true,
     }
     let preflight = original
     if (
@@ -833,8 +834,7 @@ export class CommitMessage extends React.Component<
       if (
         !this.mounted ||
         this.props.repository.id !== original.repository.id ||
-        (this.props.pushAfterAssistedCommit === true) !==
-          original.pushAfterAssistedCommit ||
+        (this.props.pushAfterCommit === true) !== original.pushAfterCommit ||
         !assistedCommitRequestsEqual(currentRequest, {
           files: this.props.filesSelected,
           trailers: this.getCoAuthorTrailers(),
@@ -1148,6 +1148,12 @@ export class CommitMessage extends React.Component<
 
     return (
       <CommitMessageAvatar
+        managedAccount={
+          this.props.commitIdentityMode === 'desktop'
+            ? getRepositoryAccountIdentity(repository) ?? undefined
+            : undefined
+        }
+        managedAccountSignedOut={repositoryAccount == null}
         isActive={!this.isCopilotCommitMode}
         user={avatarUser}
         email={commitAuthor?.email}
@@ -1173,7 +1179,7 @@ export class CommitMessage extends React.Component<
   }
 
   private onUpdateUserEmail = async (email: string) => {
-    await setGlobalConfigValue('user.email', email)
+    await this.props.onUpdateCommitEmail(email)
     this.props.onRefreshAuthor()
   }
 
@@ -1264,7 +1270,7 @@ export class CommitMessage extends React.Component<
       this.props
 
     if (
-      !accounts.some(enableCommitMessageGeneration) ||
+      !accounts.some(account => account.isCopilotDesktopEnabled === true) ||
       onGenerateCommitMessage === undefined
     ) {
       return null
@@ -1462,8 +1468,7 @@ export class CommitMessage extends React.Component<
               !this.props.skipCommitHooks &&
               !this.props.signOffCommits &&
               !this.props.allowEmptyCommit &&
-              (!this.isCopilotCommitMode ||
-                this.props.pushAfterAssistedCommit !== true),
+              this.props.pushAfterCommit !== true,
           })}
           onClick={this.onCommitOptionsButtonClick}
           ariaLabel={ariaLabel}
@@ -1489,30 +1494,32 @@ export class CommitMessage extends React.Component<
 
     if (this.isCopilotCommitMode) {
       items.push(this.getAddRemoveCoAuthorsMenuItem(), { type: 'separator' })
-      if (this.props.onPushAfterAssistedCommitChanged !== undefined) {
-        items.push({
-          type: 'checkbox',
-          checked: this.props.pushAfterAssistedCommit === true,
-          enabled: !this.isBusy,
-          label: 'Push after committing',
-          action: this.onPushAfterAssistedCommitChanged,
-        })
-      }
     }
-
-    if (enableHooksEnvironment()) {
+    if (this.props.onPushAfterCommitChanged !== undefined) {
       items.push({
         type: 'checkbox',
-        checked: this.props.skipCommitHooks,
-        enabled: !this.isBusy,
-        label: __DARWIN__ ? 'Bypass Commit Hooks' : 'Bypass Commit hooks',
-        action: () => {
-          this.updateCommitOptions({
-            skipCommitHooks: !this.props.skipCommitHooks,
-          })
-        },
+        checked: this.props.pushAfterCommit === true,
+        enabled:
+          !this.isBusy &&
+          this.props.canPushAfterCommit !== false &&
+          this.props.commitToAmend === null &&
+          !this.props.repository.isTutorialRepository,
+        label: 'Push after committing',
+        action: this.onPushAfterCommitChanged,
       })
     }
+
+    items.push({
+      type: 'checkbox',
+      checked: this.props.skipCommitHooks,
+      enabled: !this.isBusy,
+      label: __DARWIN__ ? 'Bypass Commit Hooks' : 'Bypass Commit hooks',
+      action: () => {
+        this.updateCommitOptions({
+          skipCommitHooks: !this.props.skipCommitHooks,
+        })
+      },
+    })
 
     items.push({
       type: 'checkbox',
@@ -1545,11 +1552,14 @@ export class CommitMessage extends React.Component<
     showContextualMenu(items)
   }
 
-  private onPushAfterAssistedCommitChanged = () => {
-    if (!this.isBusy) {
-      this.props.onPushAfterAssistedCommitChanged?.(
-        this.props.pushAfterAssistedCommit !== true
-      )
+  private onPushAfterCommitChanged = () => {
+    if (
+      !this.isBusy &&
+      this.props.canPushAfterCommit !== false &&
+      this.props.commitToAmend === null &&
+      !this.props.repository.isTutorialRepository
+    ) {
+      this.props.onPushAfterCommitChanged?.(this.props.pushAfterCommit !== true)
     }
   }
 
@@ -1648,7 +1658,7 @@ export class CommitMessage extends React.Component<
   private get isCopilotButtonEnabled() {
     const { accounts, onGenerateCommitMessage } = this.props
     return (
-      accounts.some(enableCommitMessageGeneration) &&
+      accounts.some(account => account.isCopilotDesktopEnabled === true) &&
       onGenerateCommitMessage !== undefined
     )
   }
@@ -1657,14 +1667,13 @@ export class CommitMessage extends React.Component<
    * Whether an in-flight commit message generation can be cancelled.
    */
   private get canCancelGenerateCommitMessage() {
-    const account = getAccountForCommitMessageGeneration(
+    const account = getAccountForCopilot(
       this.props.accounts,
       this.props.repository
     )
 
     return (
       account !== undefined &&
-      enableCopilotSdkCommitMessageGeneration(account) &&
       this.props.onCancelGenerateCommitMessage !== undefined
     )
   }
@@ -2107,6 +2116,7 @@ export class CommitMessage extends React.Component<
         ariaDescribedBy={ariaDescribedBy}
         dropdownAriaLabel="Choose how to commit"
         onCheckedOptionChange={this.onCommitModeChanged}
+        onDropdownOpened={this.onCommitModeDropdownOpened}
         onSubmit={this.onSubmit}
         renderInvokeButtonContent={
           isCopilotCommitMode
@@ -2278,7 +2288,6 @@ export class CommitMessage extends React.Component<
             runState={this.props.assistedCommitState}
             onCancel={this.props.onCancelCopilotAssistedCommits}
             onRetryRecovery={this.props.onRetryCopilotAssistedCommitRecovery}
-            onRetryPush={this.props.onRetryCopilotAssistedCommitPush}
             onDismissError={this.props.onDismissCopilotAssistedCommitError}
             onErrorDetails={this.props.onAssistedCommitErrorDetails}
           >

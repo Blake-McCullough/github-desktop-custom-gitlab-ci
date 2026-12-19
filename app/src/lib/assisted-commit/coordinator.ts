@@ -14,8 +14,12 @@ import {
   IAssistedCommitResult,
 } from '../git/assisted-commit'
 import {
+  hasActiveAssistedCommitProtection,
+  hasOverlappingRepositoryGitMutation,
+  hasUnresolvedRepositoryGitMutations,
   isRepositoryAffectedByAssistedCommit,
   isRepositoryGitMutationInProgress,
+  isRepositoryOverlappingAssistedCommit,
   withoutRepositoryGitAccess,
   withRepositoryGitErrorPropagation,
 } from '../git/repository-operation'
@@ -25,6 +29,7 @@ import { CopilotStore } from '../stores/copilot-store'
 import { RepositoryStateCache } from '../stores/repository-state-cache'
 import { AssistedCommitContext } from './context'
 import { AssistedCommitDialogs } from './dialogs'
+import { createAssistedCommitMetrics } from './metrics'
 import { executeAssistedCommitRun } from './execution'
 import { AssistedCommitReaders } from './readers'
 import {
@@ -33,7 +38,6 @@ import {
 } from './recovery'
 import { AssistedCommitSelection } from './selection'
 import { AssistedCommitState } from './state'
-import { AssistedCommitPush } from './push'
 import {
   AssistedCommitModelResolver,
   createAssistedCommitSettlement,
@@ -57,8 +61,7 @@ export class AssistedCommitCoordinator {
   public readonly context: AssistedCommitContext
   /** Retained recovery capabilities and settlement. */
   public readonly recovery: AssistedCommitRecovery
-  /** Optional native push and push-only retry retain the accepted run owner. */
-  public readonly push: AssistedCommitPush
+  private readonly startingRuns = new Set<number>()
 
   public constructor(
     cache: RepositoryStateCache,
@@ -96,17 +99,7 @@ export class AssistedCommitCoordinator {
       this.readers,
       this.selections,
       this.context,
-      repository,
-      () => this.push
-    )
-    this.push = new AssistedCommitPush(
-      this.state,
-      this.context,
-      this.dialogs,
-      this.readers,
-      this.recovery,
-      repository,
-      (run, result) => this.acceptLocal(run, result)
+      repository
     )
   }
 
@@ -134,18 +127,21 @@ export class AssistedCommitCoordinator {
     const frozen = freezeAssistedCommitRequest(request)
     const providerDefinition = this.context.providerDefinition(modelSelection)
     const providerRevision = this.context.providerRevision(modelSelection)
-    const { versions, pushDestination } = await this.readers.read(
-      repository,
-      undefined,
-      async () => ({
-        pushDestination: initialState.changesState.pushAfterAssistedCommit
-          ? await this.push.readDestination(repository, initialState)
-          : undefined,
-        versions: await this.selections.verifyRequested(
-          repository,
-          frozen.files
-        ),
-      })
+    if (await hasOverlappingRepositoryGitMutation(repository.path)) {
+      throw new AssistedCommitError(
+        'busy',
+        'Finish the current Git operation before starting assisted commits'
+      )
+    }
+    if (await isRepositoryOverlappingAssistedCommit(repository.path)) {
+      throw new AssistedCommitError(
+        'busy',
+        'Another assisted run uses these working files or shared Git metadata'
+      )
+    }
+    this.state.assertAvailable(repository)
+    const versions = await this.readers.read(repository, undefined, () =>
+      this.selections.verifyRequested(repository, frozen.files)
     )
     const intent = Object.freeze({ id: randomUUID() })
     this.state.intents.set(intent, {
@@ -157,7 +153,6 @@ export class AssistedCommitCoordinator {
       providerDefinition,
       providerRevision,
       versions,
-      pushDestination,
     })
     return Object.freeze({ ...frozen, intent })
   }
@@ -165,13 +160,14 @@ export class AssistedCommitCoordinator {
   /**
    * Accept verified local history without an await after the final auth/cancel check.
    *
-   * Push instead finalizes inside its synchronous native before-mutation fence.
+   * Cancellation and rollback end here, before any optional ordinary Push.
    */
   public acceptLocal(
     run: IAssistedCommitRun,
     result: IAssistedCommitResult
   ): void {
     finalizeAssistedCommitTransaction(result)
+    run.metrics.accepted(result.commits.length)
     this.state.accept(run, { kind: 'idle' })
     this.state.events.changed()
   }
@@ -182,61 +178,89 @@ export class AssistedCommitCoordinator {
     request: ICopilotAssistedCommitRequest
   ): Promise<AssistedCommitRunOutcome> {
     repository = this.repository.getCurrent(repository)
+    const isBusy = (target: Repository) => {
+      const state = this.state.cache.get(target)
+      const previous = this.state.runs.get(target.id)
+      return (
+        state.isCommitting ||
+        isRepositoryGitMutationInProgress(target.path) ||
+        isRepositoryAffectedByAssistedCommit(target.path) ||
+        this.state.selectionReaders.has(target.id) ||
+        isAssistedCommitRepositoryLocked(state.changesState.assistedCommit) ||
+        state.isGeneratingCommitMessage ||
+        state.isPushPullFetchInProgress ||
+        state.checkoutProgress !== null ||
+        state.revertProgress !== null ||
+        previous?.lease !== undefined ||
+        (previous !== undefined && !previous.finished)
+      )
+    }
+    if (this.startingRuns.has(repository.id) || isBusy(repository)) {
+      return { kind: 'busy' }
+    }
     const currentState = this.state.cache.get(repository)
     const prepared =
       request.intent === undefined
         ? undefined
         : this.state.intents.get(request.intent)
     const initialState = prepared?.initialState ?? currentState
-    const previous = this.state.runs.get(repository.id)
-    if (
-      currentState.isCommitting ||
-      isRepositoryGitMutationInProgress(repository.path) ||
-      isRepositoryAffectedByAssistedCommit(repository.path) ||
-      this.state.selectionReaders.has(repository.id) ||
-      isAssistedCommitRepositoryLocked(
-        currentState.changesState.assistedCommit
-      ) ||
-      currentState.isGeneratingCommitMessage ||
-      currentState.isPushPullFetchInProgress ||
-      currentState.checkoutProgress !== null ||
-      currentState.revertProgress !== null ||
-      previous?.lease !== undefined ||
-      (previous !== undefined && !previous.finished)
-    ) {
-      return { kind: 'busy' }
-    }
     const { account, modelSelection } =
       prepared ?? this.context.getIntent(repository)
+    const frozenRequest = freezeAssistedCommitRequest(request)
+    const providerRevision =
+      prepared?.providerRevision ??
+      this.context.providerRevision(modelSelection)
+    const providerDefinition =
+      prepared !== undefined
+        ? prepared.providerDefinition
+        : this.context.providerDefinition(modelSelection)
+    if (
+      hasUnresolvedRepositoryGitMutations() ||
+      hasActiveAssistedCommitProtection()
+    ) {
+      this.startingRuns.add(repository.id)
+      try {
+        if (
+          (await hasOverlappingRepositoryGitMutation(repository.path)) ||
+          (await isRepositoryOverlappingAssistedCommit(repository.path))
+        ) {
+          return { kind: 'busy' }
+        }
+      } finally {
+        this.startingRuns.delete(repository.id)
+      }
+      repository = this.repository.getCurrent(repository)
+      if (isBusy(repository)) {
+        return { kind: 'busy' }
+      }
+    }
     const run: IAssistedCommitRun = {
       id: randomUUID(),
       repository,
-      request: freezeAssistedCommitRequest(request),
+      request: frozenRequest,
       initialState,
-      pushAfterAssistedCommit:
-        initialState.changesState.pushAfterAssistedCommit,
-      pushDestination: prepared?.pushDestination,
-      publicationResources: { locks: [] },
+      pushAfterCommit: initialState.changesState.pushAfterCommit,
       account,
       modelSelection,
       controller: new AbortController(),
+      metrics: createAssistedCommitMetrics(
+        request.files.length > 0,
+        this.state.events.recordMetric
+      ),
       selectionReaders: new Set<Promise<void>>(),
       settlement: createAssistedCommitSettlement(),
       selectionReadersClosed: false,
-      providerRevision:
-        prepared?.providerRevision ??
-        this.context.providerRevision(modelSelection),
-      providerDefinition:
-        prepared !== undefined
-          ? prepared.providerDefinition
-          : this.context.providerDefinition(modelSelection),
+      providerRevision,
+      providerDefinition,
       finalized: false,
       finished: false,
       inputVersions: prepared?.versions,
     }
     let outcome: AssistedCommitRunOutcome | undefined
     let verifiedCancellation = false
+    let failureError: unknown
 
+    run.metrics.once('copilotAssistedCommitStartedCount')
     try {
       const result = await executeAssistedCommitRun(run, request, prepared, {
         state: this.state,
@@ -244,7 +268,6 @@ export class AssistedCommitCoordinator {
         dialogs: this.dialogs,
         readers: this.readers,
         selections: this.selections,
-        push: this.push,
       })
       if (run.lease === undefined) {
         throw new AssistedCommitError(
@@ -280,33 +303,56 @@ export class AssistedCommitCoordinator {
           workingDirectory: changes.workingDirectory.withIncludeAllFiles(false),
         }))
       }
-      if (run.pushAfterAssistedCommit) {
-        outcome = await this.push.execute(run, result)
-      } else {
-        await run.lease.run(
-          () =>
-            acceptVerifiedAssistedCommitTransaction(
-              result,
-              () => {
-                this.context.check(run)
-                this.state.set(run, {
-                  kind: 'closing',
-                  runId: run.id,
-                })
-              },
-              options
-            ),
-          true
-        )
-        this.acceptLocal(run, result)
-        outcome = { kind: 'local-ready', result }
-      }
+      await run.lease.run(
+        () =>
+          acceptVerifiedAssistedCommitTransaction(
+            result,
+            () => {
+              this.context.check(run)
+              this.state.set(run, {
+                kind: 'closing',
+                runId: run.id,
+              })
+            },
+            options
+          ),
+        true
+      )
+      this.acceptLocal(run, result)
+      outcome = { kind: 'local-ready', result }
     } catch (error) {
+      failureError = error
+      run.metrics.diagnose(error)
       const failure = await this.recovery.handleFailure(run, error)
       outcome = failure.outcome
       verifiedCancellation = failure.verifiedCancellation
     } finally {
-      outcome = await this.recovery.finish(run, outcome, verifiedCancellation)
+      try {
+        outcome = await this.recovery.finish(run, outcome, verifiedCancellation)
+      } catch (error) {
+        failureError = new AggregateError(
+          [outcome?.kind === 'error' ? outcome.error : failureError, error],
+          'Assisted commit settlement failed'
+        )
+        outcome = undefined
+        throw error
+      } finally {
+        if (!run.finalized) {
+          if (run.declined || run.cancelledByUser) {
+            run.metrics.once(
+              run.declined
+                ? 'copilotAssistedCommitConsentDeclinedCount'
+                : 'copilotAssistedCommitCancelledCount'
+            )
+          } else {
+            run.metrics.failed(
+              outcome?.kind === 'error' ? outcome.error : failureError,
+              run.authorizationError !== undefined
+            )
+          }
+        }
+        await run.metrics.flush()
+      }
     }
     if (outcome === undefined) {
       throw new Error('Assisted commit run settled without an outcome')

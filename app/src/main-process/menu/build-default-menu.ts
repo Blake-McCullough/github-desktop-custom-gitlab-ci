@@ -1,4 +1,4 @@
-import { Menu, shell, app, BrowserWindow } from 'electron'
+import { Menu, app, BrowserWindow } from 'electron'
 import { CustomLinks } from '../../lib/custom-links'
 import { ensureItemIds } from './ensure-item-ids'
 import { applyShortcutOverrides } from './menu-shortcuts'
@@ -9,11 +9,7 @@ import {
 import { MenuEvent } from './menu-event'
 import { truncateWithEllipsis } from '../../lib/truncate-with-ellipsis'
 import { getLogDirectoryPath } from '../../lib/logging/get-log-path'
-import { UNSAFE_openDirectory } from '../shell'
-import {
-  enableCopilotAppHandoff,
-  enableWorktreeSupport,
-} from '../../lib/feature-flag'
+import { openInBrowser, UNSAFE_openDirectory } from '../shell'
 import { MenuLabelsEvent } from '../../models/menu-labels'
 import * as ipcWebContents from '../ipc-webcontents'
 import { mkdir } from 'fs/promises'
@@ -235,7 +231,6 @@ export function buildDefaultMenuTemplate({
         id: 'show-worktrees-list',
         accelerator: 'CmdOrCtrl+Alt+W',
         click: emit('show-worktrees'),
-        visible: enableWorktreeSupport(),
       },
       {
         label: __DARWIN__ ? 'Show History Graph' : 'Histor&y graph',
@@ -405,18 +400,14 @@ export function buildDefaultMenuTemplate({
         accelerator: 'CmdOrCtrl+Shift+A',
         click: emit('open-external-editor'),
       },
-      ...(enableCopilotAppHandoff()
-        ? [
-            {
-              label: __DARWIN__
-                ? 'Open in GitHub Copilot'
-                : 'Open in GitHub &Copilot',
-              id: 'open-in-copilot-app',
-              accelerator: 'CmdOrCtrl+Shift+J',
-              click: emit('open-in-copilot-app'),
-            },
-          ]
-        : []),
+      {
+        label: __DARWIN__
+          ? 'Open in GitHub Copilot'
+          : 'Open in GitHub &Copilot',
+        id: 'open-in-copilot-app',
+        accelerator: 'CmdOrCtrl+Shift+J',
+        click: emit('open-in-copilot-app'),
+      },
       {
         label: __DARWIN__ ? 'Open With…' : 'Open &with…',
         id: 'open-with-external-editor',
@@ -438,9 +429,8 @@ export function buildDefaultMenuTemplate({
         label: __DARWIN__ ? 'New Worktree…' : 'New work&tree…',
         click: emit('create-worktree'),
         accelerator: 'CmdOrCtrl+Shift+W',
-        visible: enableWorktreeSupport(),
       },
-      ...(enableWorktreeSupport() ? [separator] : []),
+      separator,
       {
         label: __DARWIN__ ? 'Repository Settings…' : 'Repository &settings…',
         id: 'show-repository-settings',
@@ -571,40 +561,32 @@ export function buildDefaultMenuTemplate({
   const submitIssueItem: Electron.MenuItemConstructorOptions = {
     label: __DARWIN__ ? 'Report Issue…' : 'Report issue…',
     click() {
-      shell
-        .openExternal(CustomLinks.newIssue)
-        .catch(err => log.error('Failed opening issue creation page', err))
+      openInBrowser(CustomLinks.newIssue)
     },
   }
 
   const contactSupportItem: Electron.MenuItemConstructorOptions = {
     label: __DARWIN__ ? 'Contact GitHub Support…' : '&Contact GitHub support…',
     click() {
-      shell
-        .openExternal(
-          `https://github.com/contact?from_desktop_app=1&app_version=${app.getVersion()}`
-        )
-        .catch(err => log.error('Failed opening contact support page', err))
+      openInBrowser(
+        `https://github.com/contact?from_desktop_app=1&app_version=${app.getVersion()}`
+      )
     },
   }
 
   const showUserGuides: Electron.MenuItemConstructorOptions = {
     label: 'Show User Guides',
     click() {
-      shell
-        .openExternal(CustomLinks.readme)
-        .catch(err => log.error('Failed opening user guides page', err))
+      openInBrowser(CustomLinks.readme)
     },
   }
 
   const showKeyboardShortcuts: Electron.MenuItemConstructorOptions = {
     label: __DARWIN__ ? 'Show Keyboard Shortcuts' : 'Show keyboard shortcuts',
     click() {
-      shell
-        .openExternal(
-          'https://docs.github.com/en/desktop/installing-and-configuring-github-desktop/overview/keyboard-shortcuts'
-        )
-        .catch(err => log.error('Failed opening keyboard shortcuts page', err))
+      openInBrowser(
+        'https://docs.github.com/en/desktop/installing-and-configuring-github-desktop/overview/keyboard-shortcuts'
+      )
     },
   }
 

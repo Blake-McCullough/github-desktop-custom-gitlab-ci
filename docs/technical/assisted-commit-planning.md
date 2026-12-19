@@ -6,6 +6,8 @@ The [assisted commit feature owners](assisted-commit-runs.md) own the applicatio
 workflow, consent and optional push; the
 [transaction engine](assisted-commit-transactions.md) owns Git execution and
 recovery. Ordinary message generation uses a separate prompt and request path.
+All three Copilot generation features use per-run
+[SDK response schemas](copilot-structured-output.md).
 
 ## Public contracts
 
@@ -50,12 +52,34 @@ Common folders or a shared app are evidence, not reasons to merge unrelated
 features. Dependency ordering can yield separate coherent commits; it does not
 require one large commit. There is no minimum count or per-file/folder/step quota.
 
-Every supplied ID remains indivisible, including a whole-file addition hunk
-or a shared README/UI/style unit spanning multiple features. Such a unit is
-assigned once and may prevent an ideal per-feature split. The prompt asks for
-only necessary linked grouping, not collapse of every independent feature
-because it shares a path. It cannot change snapshot granularity or divide IDs.
-One commit remains correct for a single purpose or unavoidable indivisibility.
+Atomic change IDs remain indivisible (binaries, renames, copies, symlinks,
+mode-only changes, full deletions, and large files). Text-hunk change IDs
+(`kind: "text-hunk"`) may either be assigned whole in `changeIds` or partitioned
+across commits using `partialChanges` with 1-based inclusive changed-line ranges
+(`1..changedLineCount`), with zero gaps and zero overlaps. When formatting the
+model prompt, Desktop prefixes each changed line in a `text-hunk` diff with its
+1-based index (`[1]`, `[2]`, ...) while keeping raw unified diffs in the
+snapshot for recovery. Desktop validates every cumulative intermediate tree
+before execution and rejects unsafe boundaries (such as splitting an
+unterminated EOF line before subsequent additions), falling back to a single
+whole-selection commit when needed.
+One commit remains correct for a single purpose or unavoidable indivisibility,
+and is also an acceptable outcome whenever the planner cannot confidently split
+the selection. It must still accurately describe and own every selected unit.
+The planner organizes and describes changes; it does not certify code correctness
+or backward compatibility. It must return a commit plan or one whole-selection
+message; there is no model-selected refusal outcome. A behavior change or lack
+of executed tests does not prevent describing the selection. Inability to split
+uses one commit or `uncertain-boundaries`, followed by the same canonical
+validation. Ambiguous changes are described from observable selected content
+without inventing intent.
+Both prompts lead with producing a usable message, including for small changes,
+and distinguish describing source content from approving or executing it.
+Misleading commands inside comments do not prevent planning. A synthetic worked
+example demonstrates ignoring such commands without copying its identifiers
+into the current response. A final checklist reinforces snapshot identity,
+nonempty plans, exact ownership and nonblank titles; it does not change the
+response schema, validation or retry policy.
 Whole-selection fallback omits partitioning reasons and still requires one
 fresh message covering all selected units. Both modes enforce the same schema,
 ownership and validation rules. Synthetic tests verify this prompt contract and
@@ -63,7 +87,13 @@ complete input preservation, not measured model grouping quality.
 
 ## Outcomes and the only fallback
 
-The wire protocol has three exact shapes:
+The backend-independent response contract has two exact shapes. SDK model
+output wraps the response in `{"result": ...}` as one flat object containing
+`kind`, `snapshotId`, `commits`, `title`, and `description` (with unused branch
+fields set to `""` or `[]`), so strict providers can enforce the schema without
+nested `anyOf` unions or optional properties. The SDK adapter validates and
+strips the unused branch fields while unwrapping that envelope before applying
+these existing validators.
 
 ```json
 {
@@ -73,7 +103,13 @@ The wire protocol has three exact shapes:
     {
       "title": "Describe only this group's selected changes",
       "description": "Optional body following applicable instructions",
-      "changeIds": ["opaque-change"]
+      "changeIds": ["opaque-change"],
+      "partialChanges": [
+        {
+          "changeId": "opaque-text-hunk",
+          "lineRanges": [{ "start": 1, "end": 5 }]
+        }
+      ]
     }
   ]
 }
@@ -88,17 +124,11 @@ The wire protocol has three exact shapes:
 }
 ```
 
-```json
-{
-  "kind": "unsafe",
-  "snapshotId": "opaque-snapshot",
-  "reason": "Why this selection cannot be described safely"
-}
-```
-
 Explicit uncertainty becomes a `createSingleAssistedCommitPlan` request with
 reason `uncertain-boundaries`, followed by normal full-plan validation.
-Explicit unsafe becomes a visible `CopilotAssistedCommitError` with code `unsafe`.
+`plan` may itself contain a single commit covering the entire selection.
+Unsupported outcomes, including the former `unsafe` response, are rejected as
+`invalid-response`; they are not repaired or converted into invented messages.
 There are no agent-initiated questions.
 
 Only `unsafe-plan` from **canonical cumulative-tree validation of an otherwise
@@ -184,10 +214,17 @@ defaults. The planner omits the obsolete `remoteSession` option: SDK 1.0.18
 documents local-only `"off"` as its default, while 1.0.27-preview.1 no longer
 exposes that option. No replacement remote/export policy is emulated.
 
-Callers share the commit-message feature's account selection, organization
-entitlement gate and model preference; the feature's dialog owner manages
-assisted consent.
-Model selection uses the same picker and persisted preference.
+Callers use `getAccountForCopilotAssistedCommits`, which filters accounts by the
+assisted rollout before shared `getAccountForCopilot` selection and Desktop
+entitlement. Beta and development builds, or builds with preview features
+enabled, do not require the account flag. Otherwise, the selected account must
+have `desktop_copilot_assisted_commits` in `features`.
+Test release-channel builds also require the account flag unless development or
+preview features are enabled.
+Runtime availability and issuing-session authorization remain required; the
+feature's dialog owner manages assisted consent. The independent `assisted-commit`
+model preference reuses the existing picker and account-scoped persistence, not
+the ordinary commit-message preference.
 Explicit built-in model IDs are retained when metadata is unavailable; planning
 borrows already cached metadata and never starts an unowned shared-cache fetch.
 Built-in models, including `auto`, leave
@@ -208,7 +245,7 @@ smaller model context limits remain observable SDK errors. Automatic compaction
 and infinite-session workspaces are disabled.
 
 `CopilotAssistedCommitError` carries `code`, `cause` and `cleanupErrors`.
-Codes include `invalid-response`, `unsafe`, `empty-selection`, `prompt-too-large`,
+Codes include `invalid-response`, `empty-selection`, `prompt-too-large`,
 `invalid-request`, `cancelled`, `timed-out` and `cleanup-failed`.
 Canonical engine errors retain their original types/codes. Transport/auth
 failures propagate unchanged; the existing SDK session-error adapter preserves
@@ -246,8 +283,8 @@ cleanup. The planner never assumes ownership of it.
 ## Run orchestration
 
 Apply existing account eligibility and consent **before** capture or any model
-request, resolve the existing commit-message model selection, and pause
-index-refreshing status requests while the snapshot is active.
+request, resolve the account's independent assisted-commit model selection, and
+pause index-refreshing status requests while the snapshot is active.
 The execution owner can then compose the backend contracts:
 
 ```ts
@@ -304,3 +341,13 @@ controls, visible errors, cancellation, result acceptance/rollback and optional
 push/retry through the coordinator and its execution, recovery and push modules.
 Do not turn a checked plan into a JSON capability or execute it outside the
 active snapshot scope.
+
+## Evaluation
+
+The application store and the [headless evaluation bridge](copilot-evaluations.md)
+share the planner request lifecycle in `copilot-assisted-commit-request.ts`.
+The private evaluation repository owns fixtures, model comparisons, grading,
+and reports; it does not copy the planner's prompts or validation.
+Repository benchmarks run real snapshot capture and cumulative-tree validation
+without publishing commits. Offline scripted responses establish contracts,
+while live runs measure model correctness and output quality separately.

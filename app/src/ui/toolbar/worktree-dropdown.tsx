@@ -11,7 +11,6 @@ import { showContextualMenu, IMenuItem } from '../../lib/menu-item'
 import { generateWorktreeContextMenuItems } from '../worktrees/worktree-list-item-context-menu'
 import { PopupType } from '../../models/popup'
 import { Resizable } from '../resizable'
-import { enableResizingToolbarButtons } from '../../lib/feature-flag'
 
 interface IWorktreeDropdownProps {
   readonly dispatcher: Dispatcher
@@ -160,8 +159,8 @@ export class WorktreeDropdown extends React.Component<
   }
 
   public render() {
-    const { isOpen, enableFocusTrap } = this.props
-    const currentState: DropdownState = isOpen ? 'open' : 'closed'
+    const { isOpen, enableFocusTrap, disabled } = this.props
+    const currentState: DropdownState = isOpen && !disabled ? 'open' : 'closed'
     const currentWorktree = this.getCurrentWorktree()
     const title = currentWorktree
       ? Path.basename(currentWorktree.path)
@@ -182,21 +181,13 @@ export class WorktreeDropdown extends React.Component<
         disabled={this.props.disabled}
         showDisclosureArrow={true}
         enableFocusTrap={enableFocusTrap}
-        foldoutStyleOverrides={
-          enableResizingToolbarButtons()
-            ? {
-                width: this.props.worktreeDropdownWidth.value,
-                maxWidth: this.props.worktreeDropdownWidth.max,
-                minWidth: 365,
-              }
-            : undefined
-        }
+        foldoutStyleOverrides={{
+          width: this.props.worktreeDropdownWidth.value,
+          maxWidth: this.props.worktreeDropdownWidth.max,
+          minWidth: 365,
+        }}
       />
     )
-
-    if (!enableResizingToolbarButtons()) {
-      return toolbarDropdown
-    }
 
     return (
       <Resizable

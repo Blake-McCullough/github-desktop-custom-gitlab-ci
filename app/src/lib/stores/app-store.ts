@@ -1,4 +1,5 @@
-import { storePushAfterAssistedCommit } from './helpers/assisted-commit-push-storage'
+import { storePushAfterCommit } from './helpers/commit-push-storage'
+import { verifyRepositoryGitSpawnFence } from '../git/repository-operation'
 import { renamePinnedBranch } from '../pinned-branches'
 import {
   IRepositoryMovePlan,
@@ -8,16 +9,15 @@ import {
   moveFolder,
   removeEmptyParents,
 } from '../move-repository'
-import {
-  AssistedCommitPushOutcome as PushBranchOutcome,
-  IAssistedCommitPushObserver,
-} from '../assisted-commit/types'
-import {
-  withRepositoryGitSpawnFence,
-  verifyRepositoryGitSpawnFence,
-} from '../git/repository-operation'
 import { AssistedCommitCoordinator } from '../assisted-commit/coordinator'
+import { recordAssistedCommitMetric } from '../assisted-commit/metrics'
+import { createExternalAuthorshipManager } from '../external-authorship'
+import { getStatus } from '../git/status'
 import * as Path from 'path'
+import {
+  CommitIdentityMode,
+  ICommitIdentityEdit,
+} from '../managed-commit-identity'
 import { writeFile } from 'fs/promises'
 import {
   AccountsStore,
@@ -55,6 +55,7 @@ import {
   parseModelKey,
 } from '../copilot/byok'
 import { getConflictResolutionModelDisplay } from '../copilot/conflict-resolution-model'
+import { selectFilesForCommitMessageDiff } from '../copilot-commit-message'
 import type {
   CopilotModelRequest,
   CopilotProviderConfig,
@@ -141,7 +142,9 @@ import {
   getAssistedCommitProtectedPaths,
   withRepositoryGitResourceMutation,
   canonicalMutationPath,
+  hasActiveAssistedCommitProtection,
   isRepositoryAffectedByAssistedCommit,
+  isRepositoryOverlappingAssistedCommit,
 } from '../git/repository-operation'
 import { storeCommitMode } from './helpers/commit-mode-storage'
 import {
@@ -222,9 +225,9 @@ import { assertNever, fatalError, forceUnwrap } from '../fatal-error'
 
 import { formatCommitMessage } from '../format-commit-message'
 import {
-  getAccountForCommitMessageGeneration,
-  getAccountForCopilotConflictResolution,
+  getAccountForCopilot,
   getAccountForRepository,
+  getAccountForStatsAttribution,
 } from '../get-account-for-repository'
 import {
   abortMerge,
@@ -261,6 +264,8 @@ import {
   reset,
   getBranchAheadBehind,
   getRebaseInternalState,
+  isMergeHeadSet,
+  isSquashMsgSet,
   getCommit,
   appendIgnoreFile,
   getRepositoryType,
@@ -271,6 +276,7 @@ import {
   addWorktree,
   IAddWorktreeOptions,
   setConfigValue,
+  setGlobalConfigValue,
   removeConfigValue,
   resolveMainWorktreePath,
   removeWorktree,
@@ -321,6 +327,17 @@ import {
   Shell,
 } from '../shells'
 import { ILaunchStats, StatsStore } from '../stats'
+import {
+  AssignmentOutcome,
+  countAdditionalAccountSignIns,
+  getAssignmentOutcome,
+  isMultiAccountEndpoint,
+} from '../stats/multi-account-stats'
+import {
+  getAccountRepositoryChanges,
+  getRepositoriesForAccountHost,
+  isPreviouslyUnknownAccount,
+} from '../account-repositories'
 import { hasShownWelcomeFlow, markWelcomeFlowComplete } from '../welcome'
 import { WindowState } from '../window-state'
 import { TypedBaseStore } from './base-store'
@@ -357,13 +374,6 @@ import {
 } from './updates/changes-state'
 import { ManualConflictResolution } from '../../models/manual-conflict-resolution'
 import { BranchPruner } from './helpers/branch-pruner'
-import {
-  enableCopilotConflictResolution,
-  enableCopilotAppHandoff,
-  enableCopilotSdkCommitMessageGeneration,
-  enableCustomIntegration,
-  enableWorktreeSupport,
-} from '../feature-flag'
 import { isDotCom, isGHE, isGHES } from '../endpoint-capabilities'
 import { Banner, BannerType } from '../../models/banner'
 import { ComputedAction } from '../../models/computed-action'
@@ -652,6 +662,18 @@ export const showChangesFilterDefault = true
 export class AppStore extends TypedBaseStore<IAppState> {
   private readonly gitStoreCache: GitStoreCache
   private readonly assistedCommits: AssistedCommitCoordinator
+  private externalAuthorshipReady = false
+  private readonly externalAuthorship = createExternalAuthorshipManager(
+    localStorage,
+    () => ({
+      settings: this.accountsStore.getCommitIdentitySettings(),
+      repositories: this.repositories,
+    })
+  )
+  private readonly externalAuthorshipUpdates = new WeakMap<
+    Promise<void>,
+    Promise<void>
+  >()
 
   private accounts: ReadonlyArray<Account> = new Array<Account>()
   private repositories: ReadonlyArray<Repository> = new Array<Repository>()
@@ -873,28 +895,6 @@ export class AppStore extends TypedBaseStore<IAppState> {
       this.popupManager,
       {
         getCurrent: repository => this.gitStoreCache.get(repository).repository,
-        push: (repository, branch, remote, options, observer) =>
-          this.withRefreshedGitHubRepository(repository, refreshed => {
-            if (
-              refreshed.id !== repository.id ||
-              refreshed.path !== repository.path
-            ) {
-              throw new Error(
-                'Repository identity changed while preparing push'
-              )
-            }
-            return this.performPushBranch(
-              refreshed,
-              branch,
-              remote,
-              options,
-              observer
-            )
-          }),
-        recordPush: repository =>
-          this.statsStore.recordPush(
-            getAccountForRepository(this.accounts, repository)
-          ),
         refresh: (repository, clearPartialState) =>
           this.refreshAssistedCommitRepositoryCore(
             repository,
@@ -931,6 +931,8 @@ export class AppStore extends TypedBaseStore<IAppState> {
       {
         changed: () => this.emitUpdate(),
         error: error => this.emitError(error),
+        recordMetric: (measure, count) =>
+          this.statsStore.increment(measure, count),
       }
     )
 
@@ -1176,12 +1178,20 @@ export class AppStore extends TypedBaseStore<IAppState> {
     this.signInStore.onDidError(error => this.emitError(error))
 
     this.accountsStore.onDidUpdate(accounts => {
+      this.recordAdditionalAccountSignIns(this.accounts, accounts)
       this.accounts = accounts
       this.cachedRepoRulesets = new Map()
       this.statsStore.setUsesShortLivedToken(
         accounts.some(account => this.accountsStore.isRefreshable(account))
       )
       this.assistedCommits.context.abortUnauthorized()
+      void this.assistedCommits.context
+        .refreshAvailability(
+          this.getRepositoriesForAssistedCommitAvailability()
+        )
+        .catch(error => {
+          log.warn('Failed to refresh assisted commit availability', error)
+        })
       this.syncCopilotModelsFromCache()
       this.syncCopilotQuotaSnapshotsFromCache()
       this.updateCopilotModelsForCurrentAccount()
@@ -1193,6 +1203,7 @@ export class AppStore extends TypedBaseStore<IAppState> {
       updateAccounts(endpointTokens)
 
       this.refreshSelectedRepositoryAfterAccountChange()
+      this.requestExternalAuthorshipUpdate()
 
       this.emitUpdate()
     })
@@ -1245,7 +1256,6 @@ export class AppStore extends TypedBaseStore<IAppState> {
     return this.accounts.filter(
       account =>
         !isGHES(account.endpoint) &&
-        enableCopilotSdkCommitMessageGeneration(account) &&
         account.isCopilotDesktopEnabled === true &&
         account.copilotLicenseType !== undefined &&
         account.copilotLicenseType !== CopilotLicenseTypeNoAccess
@@ -1431,6 +1441,7 @@ export class AppStore extends TypedBaseStore<IAppState> {
 
     return {
       accounts: this.accounts,
+      commitIdentitySettings: this.accountsStore.getCommitIdentitySettings(),
       repositories,
       recentRepositories: this.recentRepositories,
       localRepositoryStateLookup: this.localRepositoryStateLookup,
@@ -2198,6 +2209,12 @@ export class AppStore extends TypedBaseStore<IAppState> {
         return
       }
 
+      // History may have been refreshed while this batch was loading.
+      const { compareState } = this.repositoryStateCache.get(repository)
+      if (compareState.commitSHAs !== commits) {
+        return
+      }
+
       this.repositoryStateCache.updateCompareState(repository, () => ({
         commitSHAs: commits.concat(newCommits),
       }))
@@ -2637,7 +2654,7 @@ export class AppStore extends TypedBaseStore<IAppState> {
   ): Promise<boolean> {
     if (
       isRepositoryGitPaused(repository.path) ||
-      isRepositoryAffectedByAssistedCommit(repository.path)
+      (await isRepositoryOverlappingAssistedCommit(repository.path))
     ) {
       return false
     }
@@ -2719,6 +2736,8 @@ export class AppStore extends TypedBaseStore<IAppState> {
 
     this.accounts = accounts
     this.setRepositories(repositories)
+    this.externalAuthorshipReady = true
+    this.requestExternalAuthorshipUpdate()
     this.statsStore.setUsesShortLivedToken(
       accounts.some(account => this.accountsStore.isRefreshable(account))
     )
@@ -2890,13 +2909,11 @@ export class AppStore extends TypedBaseStore<IAppState> {
 
     this.lastThankYou = getObject<ILastThankYou>(lastThankYouKey)
 
-    this.useCustomEditor =
-      enableCustomIntegration() && getBoolean(useCustomEditorKey, false)
+    this.useCustomEditor = getBoolean(useCustomEditorKey, false)
     this.customEditor = getObject<ICustomIntegration>(customEditorKey) ?? null
     this.copilotAppPath = localStorage.getItem(copilotAppPathKey)
 
-    this.useCustomShell =
-      enableCustomIntegration() && getBoolean(useCustomShellKey, false)
+    this.useCustomShell = getBoolean(useCustomShellKey, false)
     this.customShell = getObject<ICustomIntegration>(customShellKey) ?? null
 
     // Migrate custom editor and shell to the new format if needed. This
@@ -2980,10 +2997,6 @@ export class AppStore extends TypedBaseStore<IAppState> {
    * the toolbar reserves space for the dropdown whenever it is visible.
    */
   private isWorktreeDropdownVisible(): boolean {
-    if (!enableWorktreeSupport()) {
-      return false
-    }
-
     const repository = this.selectedRepository
     if (!(repository instanceof Repository)) {
       return false
@@ -3913,11 +3926,22 @@ export class AppStore extends TypedBaseStore<IAppState> {
   }
 
   /** This shouldn't be called directly. See 'Dispatcher'. */
-  public _createCopilotAssistedCommits(
+  public async _createCopilotAssistedCommits(
     repository: Repository,
     request: ICopilotAssistedCommitRequest
   ): Promise<AssistedCommitRunOutcome> {
-    return this.assistedCommits.create(repository, request)
+    const pushAfterCommit =
+      this.repositoryStateCache.get(repository).changesState.pushAfterCommit
+    const outcome = await this.assistedCommits.create(repository, request)
+    if (
+      outcome.kind === 'local-ready' &&
+      pushAfterCommit &&
+      this.repositoryStateCache.get(repository).changesState.assistedCommit
+        .kind === 'idle'
+    ) {
+      await this.pushAfterCommit(repository, outcome.result.head.ref)
+    }
+    return outcome
   }
 
   /** This shouldn't be called directly. See 'Dispatcher'. */
@@ -3954,14 +3978,6 @@ export class AppStore extends TypedBaseStore<IAppState> {
   }
 
   /** This shouldn't be called directly. See 'Dispatcher'. */
-  public _retryCopilotAssistedCommitPush(
-    repository: Repository,
-    runId: string
-  ): Promise<AssistedCommitRunOutcome | undefined> {
-    return this.assistedCommits.push.retry(repository, runId)
-  }
-
-  /** This shouldn't be called directly. See 'Dispatcher'. */
   public _retryCopilotAssistedCommitRecovery(
     repository: Repository,
     runId: string
@@ -3983,8 +3999,17 @@ export class AppStore extends TypedBaseStore<IAppState> {
     context: ICommitContext
   ): Promise<boolean> {
     this.assistedCommits.state.assertAvailable(repository)
-    await this.assistedCommits.readers.read(repository, undefined, () =>
-      this.assistedCommits.selections.verifyRestored(repository)
+    if (
+      this.repositoryStateCache.get(repository).isCommitting ||
+      this.isWorktreeMoving(repository)
+    ) {
+      return false
+    }
+    await this.assistedCommits.readers.read(
+      repository,
+      undefined,
+      () => this.assistedCommits.selections.verifyRestored(repository),
+      { lockRepository: true }
     )
     const state = this.repositoryStateCache.get(repository)
     const files = state.changesState.workingDirectory.files
@@ -3994,90 +4019,156 @@ export class AppStore extends TypedBaseStore<IAppState> {
 
     const gitStore = this.gitStoreCache.get(repository)
 
-    return this.withIsCommitting(repository, selectedFiles, async () => {
-      const result = await gitStore.performFailableOperation(
-        async () => {
-          const certifiedPartialDiffs =
-            await this.assistedCommits.selections.verifyManual(
-              repository,
-              selectedFiles
+    let branchToPush: string | null | undefined
+    const committed = await this.withIsCommitting(
+      repository,
+      selectedFiles,
+      async () => {
+        const ordinaryAction =
+          context.amend !== true &&
+          state.commitToAmend === null &&
+          state.changesState.conflictState === null &&
+          state.multiCommitOperationState === null
+        const pushRequested =
+          ordinaryAction &&
+          state.changesState.pushAfterCommit &&
+          !repository.isTutorialRepository
+        let manualWorkflow = false
+        if (pushRequested) {
+          const status = await getStatus(repository, false, true)
+          if (
+            !status.mergeHeadFound &&
+            !status.squashMsgFound &&
+            status.rebaseInternalState === null &&
+            !status.isCherryPickingHeadFound
+          ) {
+            manualWorkflow = selectedFiles.length > 0
+            branchToPush =
+              status.currentBranch === undefined
+                ? null
+                : `refs/heads/${status.currentBranch}`
+          }
+        } else if (ordinaryAction && selectedFiles.length > 0) {
+          try {
+            const [
+              mergeHeadFound,
+              squashMsgFound,
+              rebaseInternalState,
+              isCherryPickingHeadFound,
+            ] = await Promise.all([
+              isMergeHeadSet(repository),
+              isSquashMsgSet(repository),
+              getRebaseInternalState(repository),
+              isCherryPickHeadFound(repository),
+            ])
+            manualWorkflow =
+              !mergeHeadFound &&
+              !squashMsgFound &&
+              rebaseInternalState === null &&
+              !isCherryPickingHeadFound
+          } catch (error) {
+            log.error(
+              'Could not classify manual commit usage statistics',
+              error
             )
-          const message = await formatCommitMessage(repository, context)
-          let aborted = false
-          return createCommit(repository, message, selectedFiles, {
-            certifiedPartialDiffs,
-            amend: context.amend,
-            onHookProgress: this.onHookProgress(repository),
-            onHookFailure: this.onHookFailure(() => (aborted = true)),
-            onTerminalOutputAvailable: subscribeToCommitOutput => {
-              this.repositoryStateCache.update(repository, state => ({
-                ...state,
-                subscribeToCommitOutput,
-              }))
-            },
-            noVerify: state.skipCommitHooks,
-            signOff: state.signOffCommits,
-            allowEmpty: state.allowEmptyCommit,
-          }).catch(err => (aborted ? undefined : Promise.reject(err)))
-        },
-        { gitContext: { kind: 'commit' }, repository }
-      )
+          }
+        }
+        const result = await gitStore.performFailableOperation(
+          async () => {
+            const certifiedPartialDiffs =
+              await this.assistedCommits.selections.verifyManual(
+                repository,
+                selectedFiles
+              )
+            const message = await formatCommitMessage(repository, context)
+            let aborted = false
+            return createCommit(repository, message, selectedFiles, {
+              certifiedPartialDiffs,
+              amend: context.amend,
+              onHookProgress: this.onHookProgress(repository),
+              onHookFailure: this.onHookFailure(() => (aborted = true)),
+              onTerminalOutputAvailable: subscribeToCommitOutput => {
+                this.repositoryStateCache.update(repository, state => ({
+                  ...state,
+                  subscribeToCommitOutput,
+                }))
+              },
+              noVerify: state.skipCommitHooks,
+              signOff: state.signOffCommits,
+              allowEmpty: state.allowEmptyCommit,
+            }).catch(err => (aborted ? undefined : Promise.reject(err)))
+          },
+          { gitContext: { kind: 'commit' }, repository }
+        )
 
-      if (result !== undefined) {
-        this.assistedCommits.selections.retire(repository, selectedFiles)
-      }
-      this.assistedCommits.readers.finishManual(repository)
-      if (result !== undefined) {
-        try {
-          await this._recordCommitStats(
-            gitStore,
+        if (result !== undefined) {
+          this.assistedCommits.selections.retire(repository, selectedFiles)
+        }
+        this.assistedCommits.readers.finishManual(repository)
+        if (result !== undefined) {
+          if (manualWorkflow) {
+            await recordAssistedCommitMetric(
+              (measure, count) => this.statsStore.increment(measure, count),
+              'manualCommitWorkflowCount'
+            )
+          }
+          try {
+            await this._recordCommitStats(
+              gitStore,
+              repository,
+              state,
+              context,
+              selectedFiles,
+              context.amend === true
+            )
+          } catch (error) {
+            log.error(
+              'Commit succeeded, but usage statistics could not be recorded',
+              error
+            )
+          }
+
+          this.repositoryStateCache.update(repository, () => {
+            return {
+              commitToAmend: null,
+              allowEmptyCommit: false,
+            }
+          })
+
+          // Clear the commit message in the git store so that if the user
+          // switched away from the Changes tab while the commit was in progress,
+          // the persisted message (saved on unmount) doesn't reappear when they
+          // return to the Changes tab.
+          await gitStore.setCommitMessage(DefaultCommitMessage)
+
+          await this.refreshChangesSection(repository, {
+            includingStatus: true,
+            clearPartialState: true,
+          })
+
+          // Do not await for refreshing the repository, otherwise this will block
+          // the commit button unnecessarily for a long time in big repos.
+          this._refreshRepositoryAfterCommit(
             repository,
-            state,
-            context,
-            selectedFiles,
-            context.amend === true
+            result,
+            state.commitToAmend
           )
-        } catch (error) {
-          log.error(
-            'Commit succeeded, but usage statistics could not be recorded',
-            error
-          )
+        } else {
+          // The commit failed, but we should still refresh to ensure we
+          // accurately reflect the repository state post failure. See
+          // https://github.com/desktop/desktop/issues/21229
+          this._refreshRepository(repository)
         }
 
-        this.repositoryStateCache.update(repository, () => {
-          return {
-            commitToAmend: null,
-            allowEmptyCommit: false,
-          }
-        })
-
-        // Clear the commit message in the git store so that if the user
-        // switched away from the Changes tab while the commit was in progress,
-        // the persisted message (saved on unmount) doesn't reappear when they
-        // return to the Changes tab.
-        await gitStore.setCommitMessage(DefaultCommitMessage)
-
-        await this.refreshChangesSection(repository, {
-          includingStatus: true,
-          clearPartialState: true,
-        })
-
-        // Do not await for refreshing the repository, otherwise this will block
-        // the commit button unnecessarily for a long time in big repos.
-        this._refreshRepositoryAfterCommit(
-          repository,
-          result,
-          state.commitToAmend
-        )
-      } else {
-        // The commit failed, but we should still refresh to ensure we
-        // accurately reflect the repository state post failure. See
-        // https://github.com/desktop/desktop/issues/21229
-        this._refreshRepository(repository)
+        return result !== undefined
       }
-
-      return result !== undefined
-    })
+    )
+    if (committed && branchToPush !== undefined) {
+      this.pushAfterCommit(repository, branchToPush).catch(error =>
+        this.emitError(new ErrorWithMetadata(error, { repository }))
+      )
+    }
+    return committed
   }
 
   private async _refreshRepositoryAfterCommit(
@@ -4131,20 +4222,26 @@ export class AppStore extends TypedBaseStore<IAppState> {
       this.statsStore.increment('coAuthoredCommits')
     }
 
-    const account = getAccountForRepository(this.accounts, repository)
     if (repository.gitHubRepository !== null) {
-      if (account !== null) {
-        if (isDotComAccount(account)) {
+      const endpointAccount = getAccountForStatsAttribution(
+        this.accounts,
+        repository
+      )
+      if (endpointAccount !== null) {
+        if (isDotComAccount(endpointAccount)) {
           this.statsStore.increment('dotcomCommits')
         } else {
           this.statsStore.increment('enterpriseCommits')
         }
+      }
 
-        const { commitAuthor } = repositoryState
-        if (commitAuthor !== null) {
-          if (!isAttributableEmailFor(account, commitAuthor.email)) {
-            this.statsStore.increment('unattributedCommits')
-          }
+      // The endpoint fallback doesn't identify the commit author, so only
+      // check attribution against the repository's own account.
+      const account = getAccountForRepository(this.accounts, repository)
+      const { commitAuthor } = repositoryState
+      if (account !== null && commitAuthor !== null) {
+        if (!isAttributableEmailFor(account, commitAuthor.email)) {
+          this.statsStore.increment('unattributedCommits')
         }
       }
 
@@ -4183,7 +4280,7 @@ export class AppStore extends TypedBaseStore<IAppState> {
   }
 
   /** This shouldn't be called directly. See `Dispatcher`. */
-  public _changeFileIncluded(
+  public async _changeFileIncluded(
     repository: Repository,
     file:
       | WorkingDirectoryFileChange
@@ -4192,6 +4289,7 @@ export class AppStore extends TypedBaseStore<IAppState> {
   ): Promise<void> {
     this.assistedCommits.state.assertAvailable(repository)
     const files = Array.isArray(file) ? file : [file]
+    this.assistedCommits.selections.retire(repository, files)
     const modifiedIds = new Set<string>(files.map(f => f.id))
 
     this.repositoryStateCache.updateChangesState(repository, state => {
@@ -4205,11 +4303,10 @@ export class AppStore extends TypedBaseStore<IAppState> {
     })
 
     this.emitUpdate()
-    return Promise.resolve()
   }
 
   /** This shouldn't be called directly. See `Dispatcher`. */
-  public _changeFileLineSelection(
+  public async _changeFileLineSelection(
     repository: Repository,
     file: WorkingDirectoryFileChange,
     diffSelection: DiffSelection
@@ -4221,7 +4318,6 @@ export class AppStore extends TypedBaseStore<IAppState> {
       diffSelection
     )
     this.updateWorkingDirectoryFileSelection(repository, file, diffSelection)
-    return Promise.resolve()
   }
 
   /**
@@ -4247,11 +4343,16 @@ export class AppStore extends TypedBaseStore<IAppState> {
   }
 
   /** This shouldn't be called directly. See `Dispatcher`. */
-  public _changeIncludeAllFiles(
+  public async _changeIncludeAllFiles(
     repository: Repository,
     includeAll: boolean
   ): Promise<void> {
     this.assistedCommits.state.assertAvailable(repository)
+    this.assistedCommits.selections.retire(
+      repository,
+      this.repositoryStateCache.get(repository).changesState.workingDirectory
+        .files
+    )
     this.repositoryStateCache.updateChangesState(repository, state => {
       const workingDirectory =
         state.workingDirectory.withIncludeAllFiles(includeAll)
@@ -4259,8 +4360,6 @@ export class AppStore extends TypedBaseStore<IAppState> {
     })
 
     this.emitUpdate()
-
-    return Promise.resolve()
   }
 
   /** This shouldn't be called directly. See `Dispatcher`. */
@@ -4752,6 +4851,83 @@ export class AppStore extends TypedBaseStore<IAppState> {
     this.emitUpdate()
   }
 
+  /** Resolve authorship independently of credentials, including signed-out accounts. */
+  public getManagedCommitIdentityForPath(path: string) {
+    const settings = this.accountsStore.getCommitIdentitySettings()
+    if (settings.mode !== 'desktop') {
+      return undefined
+    }
+    const resolvedPath = Path.resolve(path)
+    const repositories = this.repositories.map(r =>
+      this.gitStoreCache.getRepository(r)
+    )
+    const repository =
+      repositories.find(r => Path.resolve(r.path) === resolvedPath) ??
+      repositories.find(
+        r =>
+          (r.mainWorktreePath !== undefined &&
+            Path.resolve(r.mainWorktreePath) === resolvedPath) ||
+          (this.repositoryStateCache.has(r) &&
+            this.repositoryStateCache
+              .get(r)
+              .worktrees.some(w => Path.resolve(w.path) === resolvedPath))
+      )
+    const account =
+      repository === undefined ? null : getRepositoryAccountIdentity(repository)
+    if (account === null) {
+      return undefined
+    }
+    const identity = settings.identities.find(i => isSameAccount(i, account))
+    if (identity === undefined) {
+      throw new Error(
+        'Sign in to the repository account once to initialize its managed commit identity.'
+      )
+    }
+    return identity
+  }
+
+  /** This shouldn't be called directly. See 'Dispatcher'. */
+  public async _updateCommitIdentitySettings(
+    mode: CommitIdentityMode,
+    edits: ReadonlyArray<ICommitIdentityEdit>,
+    manageExternalApplications?: boolean
+  ): Promise<void> {
+    const previous = this.accountsStore.getCommitIdentitySettings()
+    this.accountsStore.updateCommitIdentitySettings(
+      mode,
+      edits,
+      manageExternalApplications
+    )
+    await this.synchronizeExternalAuthorship({
+      applyGlobalConfig:
+        JSON.stringify(previous) !==
+        JSON.stringify(this.accountsStore.getCommitIdentitySettings()),
+    })
+    if (this.selectedRepository instanceof Repository) {
+      await this._refreshAuthor(this.selectedRepository)
+    }
+    this.emitUpdate()
+  }
+
+  /** This shouldn't be called directly. See 'Dispatcher'. */
+  public async _updateCommitEmail(
+    repository: Repository,
+    email: string
+  ): Promise<void> {
+    const identity = this.getManagedCommitIdentityForPath(repository.path)
+    if (identity === undefined) {
+      await setGlobalConfigValue('user.email', email)
+    } else {
+      this.accountsStore.updateCommitIdentitySettings('desktop', [
+        { endpoint: identity.endpoint, login: identity.login, email },
+      ])
+      await this.synchronizeExternalAuthorship({
+        applyGlobalConfig: identity.email !== email,
+      })
+    }
+    await this._refreshAuthor(repository)
+  }
+
   private async _refreshWorktrees(repository: Repository): Promise<void> {
     try {
       const worktrees = await listWorktrees(repository)
@@ -4769,7 +4945,10 @@ export class AppStore extends TypedBaseStore<IAppState> {
   }
 
   /** This shouldn't be called directly. See 'Dispatcher'. */
-  public _setCommitMode(repository: Repository, commitMode: CommitMode): void {
+  public async _setCommitMode(
+    repository: Repository,
+    commitMode: CommitMode
+  ): Promise<void> {
     this.assistedCommits.state.assertAvailable(repository)
     storeCommitMode(repository, commitMode)
     this.repositoryStateCache.updateChangesState(repository, () => ({
@@ -4779,22 +4958,22 @@ export class AppStore extends TypedBaseStore<IAppState> {
   }
 
   /** This shouldn't be called directly. See 'Dispatcher'. */
-  public _setPushAfterAssistedCommit(
+  public async _setPushAfterCommit(
     repository: Repository,
     enabled: boolean
-  ): void {
+  ): Promise<void> {
     this.assistedCommits.state.assertAvailable(repository)
-    storePushAfterAssistedCommit(repository, enabled)
+    storePushAfterCommit(repository, enabled)
     this.repositoryStateCache.updateChangesState(repository, () => ({
-      pushAfterAssistedCommit: enabled,
+      pushAfterCommit: enabled,
     }))
     this.emitUpdate()
   }
 
-  public _updateCommitOptions(
+  public async _updateCommitOptions(
     repository: Repository,
     commitOptions: Partial<CommitOptions>
-  ): void {
+  ): Promise<void> {
     this.assistedCommits.state.assertAvailable(repository)
     this.repositoryStateCache.update(repository, state => ({
       skipCommitHooks: state.skipCommitHooks,
@@ -4900,6 +5079,19 @@ export class AppStore extends TypedBaseStore<IAppState> {
 
   /** This shouldn't be called directly. See `Dispatcher`. */
   public async _showFoldout(foldout: Foldout): Promise<void> {
+    if (
+      (foldout.type === FoldoutType.Branch ||
+        foldout.type === FoldoutType.Worktree) &&
+      this.selectedRepository instanceof Repository &&
+      (isAssistedCommitRepositoryLocked(
+        this.repositoryStateCache.get(this.selectedRepository).changesState
+          .assistedCommit
+      ) ||
+        isRepositoryAffectedByAssistedCommit(this.selectedRepository.path))
+    ) {
+      return
+    }
+
     this.currentFoldout = foldout
 
     // Showing the worktree foldout makes the worktree dropdown visible even
@@ -5544,6 +5736,39 @@ export class AppStore extends TypedBaseStore<IAppState> {
     for (const repository of repositories) {
       this.adoptRepository(repository)
     }
+    this.requestExternalAuthorshipUpdate()
+  }
+
+  private requestExternalAuthorshipUpdate() {
+    if (!this.externalAuthorshipReady) {
+      return
+    }
+    void this.synchronizeExternalAuthorship({ retry: false })
+  }
+
+  private synchronizeExternalAuthorship({
+    retry = true,
+    applyGlobalConfig = false,
+  }: {
+    readonly retry?: boolean
+    readonly applyGlobalConfig?: boolean
+  } = {}): Promise<void> {
+    const update = this.externalAuthorship.synchronize({
+      retry,
+      applyGlobalConfig,
+    })
+    const existing = this.externalAuthorshipUpdates.get(update)
+    if (existing !== undefined) {
+      return existing
+    }
+    // Background publications and explicit saves can share one reconciliation.
+    // Report its failure once, without rejecting an already-persisted edit.
+    const handled = update.catch(error => {
+      log.error('Unable to synchronize external Git authorship', error)
+      this.emitError(error)
+    })
+    this.externalAuthorshipUpdates.set(update, handled)
+    return handled
   }
 
   /**
@@ -5570,6 +5795,12 @@ export class AppStore extends TypedBaseStore<IAppState> {
       return
     }
 
+    void this.assistedCommits.context
+      .refreshAvailability([repository])
+      .catch(error => {
+        log.warn('Failed to refresh assisted commit availability', error)
+      })
+
     if (this.repositoryStateCache.has(repository)) {
       this.repositoryStateCache.updateBranchesState(repository, () => ({
         openPullRequests: [],
@@ -5578,6 +5809,19 @@ export class AppStore extends TypedBaseStore<IAppState> {
       }))
       this.clearBranchProtectionState(repository)
     }
+  }
+
+  private getRepositoriesForAssistedCommitAvailability(): ReadonlyArray<Repository> {
+    const repositories = this.repositories.filter(
+      (r): r is Repository => r instanceof Repository
+    )
+    if (
+      this.selectedRepository instanceof Repository &&
+      !repositories.includes(this.selectedRepository)
+    ) {
+      repositories.push(this.selectedRepository)
+    }
+    return repositories
   }
 
   /**
@@ -5625,6 +5869,26 @@ export class AppStore extends TypedBaseStore<IAppState> {
     )
   }
 
+  private recordAddRepositoryAssignment(outcome: AssignmentOutcome | null) {
+    if (outcome === 'auto') {
+      this.statsStore.increment('addRepositoryAccountAutoAssignedCount')
+    } else if (outcome === 'chosen') {
+      this.statsStore.increment('addRepositoryAccountChosenCount')
+    } else if (outcome === 'unassigned') {
+      this.statsStore.increment('addRepositoryAccountUnassignedCount')
+    }
+  }
+
+  private recordAdditionalAccountSignIns(
+    previous: ReadonlyArray<Account>,
+    next: ReadonlyArray<Account>
+  ) {
+    const count = countAdditionalAccountSignIns(previous, next)
+    if (count > 0) {
+      this.statsStore.increment('additionalAccountSignInCount', count)
+    }
+  }
+
   /**
    * Refreshes the GitHub repository information for the currently selected
    * repository when the active account changes. This ensures that permission
@@ -5639,6 +5903,10 @@ export class AppStore extends TypedBaseStore<IAppState> {
 
     if (!isRepositoryWithGitHubRepository(repository)) {
       return
+    }
+
+    if (this.accountsStore.getCommitIdentitySettings().mode === 'desktop') {
+      await this._refreshAuthor(repository)
     }
 
     this.stopPullRequestUpdater()
@@ -5905,6 +6173,46 @@ export class AppStore extends TypedBaseStore<IAppState> {
     )
   }
 
+  /** Hand accepted local commits to the ordinary Push action after ownership settles. */
+  private async pushAfterCommit(
+    repository: Repository,
+    branchRef: string | null
+  ): Promise<void> {
+    const gitStore = this.gitStoreCache.get(repository)
+    const branch = await gitStore.performFailableOperation(async () => {
+      await gitStore.loadRemotes()
+      const status = await this._loadStatus(repository, false, true)
+      if (
+        branchRef === null ||
+        status?.currentBranch === undefined ||
+        `refs/heads/${status.currentBranch}` !== branchRef
+      ) {
+        throw new Error(
+          'Commits were saved locally, but the branch changed before automatic push. Review the current branch and use Push.'
+        )
+      }
+      const branch = this.getBranchToPush(repository)
+      if (branch === undefined || branch.ref !== branchRef) {
+        throw new Error(
+          'Commits were saved locally. Refresh the repository and use Push.'
+        )
+      }
+      return branch
+    })
+    if (branch !== undefined) {
+      try {
+        await this._push(repository, { branch })
+      } catch (error) {
+        this.emitError(
+          new ErrorWithMetadata(error, {
+            repository,
+            retryAction: { type: RetryActionType.Push, repository },
+          })
+        )
+      }
+    }
+  }
+
   private getBranchToPush(
     repository: Repository,
     options?: PushOptions
@@ -5947,7 +6255,9 @@ export class AppStore extends TypedBaseStore<IAppState> {
       return
     }
 
-    return this.withPushPullFetch(repository, async () => {
+    let started = false
+    await this.withPushPullFetch(repository, async () => {
+      started = true
       const branch = this.getBranchToPush(repository, options)
 
       if (branch === undefined) {
@@ -6002,18 +6312,7 @@ export class AppStore extends TypedBaseStore<IAppState> {
       const gitStore = this.gitStoreCache.get(repository)
       await gitStore.performFailableOperation(
         async () => {
-          const outcome = await this.performPushBranch(
-            repository,
-            branch,
-            safeRemote,
-            options
-          )
-          if (outcome.kind === 'error') {
-            throw outcome.error
-          }
-          if (outcome.kind === 'pushed' && outcome.refreshError !== undefined) {
-            throw outcome.refreshError
-          }
+          await this.performPushBranch(repository, branch, safeRemote, options)
         },
         { retryAction }
       )
@@ -6021,51 +6320,40 @@ export class AppStore extends TypedBaseStore<IAppState> {
       this.updatePushPullFetchProgress(repository, null)
 
       this.updateMenuLabelsForSelectedRepository()
-
-      // Note that we're using `getAccountForRepository` here instead
-      // of the `account` instance we've got and that's because recordPush
-      // needs to be able to differentiate between a GHES account and a
-      // generic account and it can't do that only based on the endpoint.
-      this.statsStore.recordPush(
-        getAccountForRepository(this.accounts, repository),
-        options
-      )
     })
+    if (!started) {
+      this.emitError(
+        new ErrorWithMetadata(
+          new Error(
+            'The repository is busy. Wait for the current operation to finish and try pushing again.'
+          ),
+          {
+            repository,
+            retryAction: { type: RetryActionType.Push, repository },
+          }
+        )
+      )
+    }
   }
 
-  /** Shared native push pipeline with acknowledgement separate from fallible presentation. */
+  /** Ordinary native Push, shared by explicit and post-commit publication. */
   private async performPushBranch(
     repository: Repository,
     branch: Branch,
     remote: IRemote,
-    options?: PushOptions,
-    assistedObserver?: IAssistedCommitPushObserver
-  ): Promise<PushBranchOutcome> {
+    options?: PushOptions
+  ): Promise<void> {
     const gitStore = this.gitStoreCache.get(repository)
     const pushTitle = `Pushing to ${remote.name}`
     const pushWeight = (2.5 / 3.5) * 0.9
     const fetchWeight = (1 / 3.5) * 0.9
-    const observerErrors: unknown[] = []
-    const observe = (action: () => void) => {
-      if (options?.assistedCommit === undefined) {
-        action()
-        return
-      }
-      try {
-        withoutRepositoryGitAccess(action)
-      } catch (error) {
-        observerErrors.push(error)
-      }
-    }
-    observe(() =>
-      this.updatePushPullFetchProgress(repository, {
-        kind: 'push',
-        title: pushTitle,
-        value: 0,
-        remote: remote.name,
-        branch: branch.name,
-      })
-    )
+    this.updatePushPullFetchProgress(repository, {
+      kind: 'push',
+      title: pushTitle,
+      value: 0,
+      remote: remote.name,
+      branch: branch.name,
+    })
     let aborted = false
     const hookFailure =
       options?.onHookFailure ?? this.onHookFailure(() => (aborted = true))
@@ -6078,130 +6366,54 @@ export class AppStore extends TypedBaseStore<IAppState> {
         gitStore.tagsToPush,
         {
           ...options,
-          onHookFailure: async (name, output) => {
-            try {
-              const resolution = await hookFailure(name, output)
-              if (
-                options?.assistedCommit !== undefined &&
-                resolution === 'abort'
-              ) {
-                aborted = true
-              }
-              return resolution
-            } catch (error) {
-              if (options?.assistedCommit !== undefined) {
-                observerErrors.push(error)
-              }
-              throw error
-            }
-          },
-          onHookProgress: progress =>
-            observe(() => options?.onHookProgress?.(progress)),
-          onTerminalOutputAvailable: subscribe =>
-            observe(() => options?.onTerminalOutputAvailable?.(subscribe)),
+          onHookFailure: hookFailure,
         },
         progress => {
-          observe(() =>
-            this.updatePushPullFetchProgress(repository, {
-              ...progress,
-              title: pushTitle,
-              value: pushWeight * progress.value,
-            })
-          )
-          observe(() => assistedObserver?.onProgress(progress))
+          this.updatePushPullFetchProgress(repository, {
+            ...progress,
+            title: pushTitle,
+            value: pushWeight * progress.value,
+          })
         }
       )
     } catch (error) {
-      return {
-        kind: aborted ? 'aborted' : 'error',
-        error:
-          observerErrors.length === 0
-            ? error
-            : new Error(
-                error instanceof Error ? error.message : 'Push failed',
-                {
-                  cause: new AggregateError([error, ...observerErrors]),
-                }
-              ),
+      if (!aborted) {
+        throw error
       }
+      return
     }
     if (aborted) {
-      return {
-        kind: 'aborted',
-        error: new Error('The pre-push hook was declined', {
-          cause:
-            observerErrors.length === 0
-              ? undefined
-              : new AggregateError(observerErrors),
-        }),
-      }
+      return
     }
-    observe(() => assistedObserver?.onPushed())
-    let refreshError: unknown
-    try {
-      const refresh = async () => {
-        if (options?.assistedCommit === undefined) {
-          gitStore.clearTagsToPush()
-        }
-        await assistedObserver?.completePublication?.()
-        await gitStore.fetchRemotes(
-          [remote],
-          false,
-          progress => {
-            observe(() =>
-              this.updatePushPullFetchProgress(repository, {
-                ...progress,
-                value: pushWeight + progress.value * fetchWeight,
-              })
-            )
-          },
-          options?.assistedCommit === undefined
-        )
-        const title = __DARWIN__
-          ? 'Refreshing Repository'
-          : 'Refreshing repository'
-        observe(() =>
-          this.updatePushPullFetchProgress(repository, {
-            kind: 'generic',
-            title,
-            description: 'Fast-forwarding branches',
-            value: pushWeight + fetchWeight,
-          })
-        )
-        await this.fastForwardBranches(
-          repository,
-          options?.assistedCommit !== undefined
-        )
-        observe(() =>
-          this.updatePushPullFetchProgress(repository, {
-            kind: 'generic',
-            title,
-            value: 0.95,
-          })
-        )
-        await this.refreshBranchProtectionState(repository)
-        await this._refreshRepository(repository)
-      }
-      if (assistedObserver?.verifyFollowUpOwner === undefined) {
-        await refresh()
-      } else {
-        await withRepositoryGitSpawnFence(
-          assistedObserver.verifyFollowUpOwner,
-          refresh
-        )
-      }
-    } catch (error) {
-      refreshError = error
-    }
-    if (observerErrors.length > 0) {
-      refreshError = new AggregateError(
-        refreshError === undefined
-          ? observerErrors
-          : [refreshError, ...observerErrors],
-        'Commits were pushed, but Desktop presentation failed'
-      )
-    }
-    return { kind: 'pushed', refreshError }
+    // Attribute the push to the repository's assigned account, or another
+    // signed-in account on its endpoint, so that GitHub and GHES pushes can be
+    // told apart from pushes to generic remotes.
+    this.statsStore.recordPush(
+      getAccountForStatsAttribution(this.accounts, repository),
+      options
+    )
+    gitStore.clearTagsToPush()
+    await gitStore.fetchRemotes([remote], false, progress => {
+      this.updatePushPullFetchProgress(repository, {
+        ...progress,
+        value: pushWeight + progress.value * fetchWeight,
+      })
+    })
+    const title = __DARWIN__ ? 'Refreshing Repository' : 'Refreshing repository'
+    this.updatePushPullFetchProgress(repository, {
+      kind: 'generic',
+      title,
+      description: 'Fast-forwarding branches',
+      value: pushWeight + fetchWeight,
+    })
+    await this.fastForwardBranches(repository)
+    this.updatePushPullFetchProgress(repository, {
+      kind: 'generic',
+      title,
+      value: 0.95,
+    })
+    await this.refreshBranchProtectionState(repository)
+    await this._refreshRepository(repository)
   }
 
   private async withIsCommitting(
@@ -6210,6 +6422,10 @@ export class AppStore extends TypedBaseStore<IAppState> {
     fn: () => Promise<boolean>
   ): Promise<boolean> {
     if (this.isWorktreeMoving(repository)) {
+      return false
+    }
+    this.assistedCommits.state.assertAvailable(repository)
+    if (this.repositoryStateCache.get(repository).isCommitting) {
       return false
     }
     return this.withAssistedCommitMutationResources(repository, async () => {
@@ -6247,6 +6463,10 @@ export class AppStore extends TypedBaseStore<IAppState> {
     fn: (signal: AbortSignal) => Promise<boolean>
   ): Promise<boolean> {
     if (this.isWorktreeMoving(repository)) {
+      return false
+    }
+    this.assistedCommits.state.assertAvailable(repository)
+    if (this.repositoryStateCache.get(repository).isGeneratingCommitMessage) {
       return false
     }
     return this.withAssistedCommitMutationResources(repository, async () => {
@@ -6295,6 +6515,10 @@ export class AppStore extends TypedBaseStore<IAppState> {
     fn: () => Promise<void>
   ): Promise<void> {
     if (this.isWorktreeMoving(repository)) {
+      return
+    }
+    this.assistedCommits.state.assertAvailable(repository)
+    if (this.repositoryStateCache.get(repository).isPushPullFetchInProgress) {
       return
     }
     return this.withAssistedCommitMutationResources(repository, async () => {
@@ -6473,21 +6697,15 @@ export class AppStore extends TypedBaseStore<IAppState> {
     })
   }
 
-  private async fastForwardBranches(
-    repository: Repository,
-    assistedCommit: boolean = false
-  ) {
+  private async fastForwardBranches(repository: Repository) {
     try {
       const eligibleBranches = await getBranchesDifferingFromUpstream(
         repository
       )
 
-      await fastForwardBranches(repository, eligibleBranches, !assistedCommit)
+      await fastForwardBranches(repository, eligibleBranches)
     } catch (e) {
       log.error('Branch fast-forwarding failed', e)
-      if (assistedCommit) {
-        throw e
-      }
     }
   }
 
@@ -6556,6 +6774,10 @@ export class AppStore extends TypedBaseStore<IAppState> {
     // The account is assigned before pushing so Git uses its credentials.
     this.adoptRepository(repository)
 
+    if (isMultiAccountEndpoint(this.accounts, account.endpoint)) {
+      this.statsStore.increment('publishOnMultiAccountEndpointCount')
+    }
+
     // skip pushing if the current branch is a detached HEAD or the repository
     // is unborn
     if (gitStore.tip.kind === TipState.Valid) {
@@ -6622,6 +6844,7 @@ export class AppStore extends TypedBaseStore<IAppState> {
     promise: Promise<boolean>
     repository: CloningRepository
   } {
+    let recordAssignmentStats = () => {}
     const promise = this.cloningRepositoriesStore.clone(
       url,
       path,
@@ -6630,6 +6853,15 @@ export class AppStore extends TypedBaseStore<IAppState> {
         const accounts = await this.accountsStore.getAll()
         const { account } = options
         if (account !== undefined) {
+          if (
+            options.fromCloneDialog === true &&
+            isMultiAccountEndpoint(accounts, account.endpoint)
+          ) {
+            recordAssignmentStats = () =>
+              this.statsStore.increment(
+                'cloneFromAccountPickerOnMultiAccountEndpointCount'
+              )
+          }
           // The user picked this repository from the list of repositories
           // visible to this account, so there's no need to probe for access.
           // If access has since been lost the clone fails and nothing is
@@ -6637,13 +6869,28 @@ export class AppStore extends TypedBaseStore<IAppState> {
           const selected = accounts.filter(a => isSameAccount(a, account))
           return matchGitHubRepository(selected, url)
         }
-        return chooseAccountForRemoteRepository(
+        let chose = false
+        const assignment = await chooseAccountForRemoteRepository(
           accounts,
           url,
           path,
-          (repository, accounts) =>
-            this._chooseRepositoryAccount(repository, accounts)
+          (repository, accounts) => {
+            chose = true
+            return this._chooseRepositoryAccount(repository, accounts)
+          }
         )
+        const outcome = getAssignmentOutcome(assignment, chose, accounts, url)
+        if (options.fromCloneDialog === true && outcome !== null) {
+          recordAssignmentStats = () =>
+            this.statsStore.increment(
+              outcome === 'auto'
+                ? 'cloneAccountAutoAssignedCount'
+                : outcome === 'chosen'
+                ? 'cloneAccountChosenCount'
+                : 'cloneAccountUnassignedCount'
+            )
+        }
+        return assignment
       }
     )
     const repository = this.cloningRepositoriesStore.repositories.find(
@@ -6653,6 +6900,7 @@ export class AppStore extends TypedBaseStore<IAppState> {
     promise.then(success => {
       if (success) {
         this.statsStore.recordCloneRepository()
+        recordAssignmentStats()
       }
     })
 
@@ -7590,8 +7838,7 @@ export class AppStore extends TypedBaseStore<IAppState> {
   ): boolean {
     return (
       this.alwaysUseCopilotForConflictResolution &&
-      enableCopilotConflictResolution() &&
-      getAccountForCopilotConflictResolution(this.accounts, repository) !== null
+      getAccountForCopilot(this.accounts, repository) !== undefined
     )
   }
 
@@ -7607,10 +7854,7 @@ export class AppStore extends TypedBaseStore<IAppState> {
     repository: Repository,
     filesSelected: ReadonlyArray<WorkingDirectoryFileChange>
   ): Promise<boolean> {
-    const account = getAccountForCommitMessageGeneration(
-      this.accounts,
-      repository
-    )
+    const account = getAccountForCopilot(this.accounts, repository)
 
     if (!account) {
       return false
@@ -7640,30 +7884,30 @@ export class AppStore extends TypedBaseStore<IAppState> {
           undefined
         const diff = await getFilesDiffText(
           repository,
-          filesSelected,
+          commitToAmend
+            ? filesSelected
+            : selectFilesForCommitMessageDiff(filesSelected),
           commitToAmend ? `${commitToAmend}^` : undefined
         )
         if (!diff) {
           return false
         }
 
-        const response = enableCopilotSdkCommitMessageGeneration(account)
-          ? await this.copilotStore.generateCommitMessage(
-              account,
-              diff,
-              repository.path,
-              await this.resolveCopilotModelRequest(
-                this.getSelectedCopilotModels(account)[
-                  'commit-message-generation'
-                ] ?? null
-              ),
-              this.repositoryStateCache
-                .get(repository)
-                ?.changesState.currentRepoRulesInfo?.commitMessagePatterns.getRules() ??
-                [],
-              signal
-            )
-          : await API.fromAccount(account).getDiffChangesCommitMessage(diff)
+        const response = await this.copilotStore.generateCommitMessage(
+          account,
+          diff,
+          repository.path,
+          await this.resolveCopilotModelRequest(
+            this.getSelectedCopilotModels(account)[
+              'commit-message-generation'
+            ] ?? null
+          ),
+          this.repositoryStateCache
+            .get(repository)
+            ?.changesState.currentRepoRulesInfo?.commitMessagePatterns.getRules() ??
+            [],
+          signal
+        )
 
         this._setCommitMessage(repository, {
           summary: response.title,
@@ -7769,14 +8013,7 @@ export class AppStore extends TypedBaseStore<IAppState> {
     readonly summary: ICopilotResolutionSummary
     readonly skippedFiles: ReadonlyArray<ICopilotSkippedFile>
   } | null> {
-    if (!enableCopilotConflictResolution()) {
-      return null
-    }
-
-    const account = getAccountForCopilotConflictResolution(
-      this.accounts,
-      repository
-    )
+    const account = getAccountForCopilot(this.accounts, repository)
     if (!account) {
       return null
     }
@@ -8122,10 +8359,7 @@ export class AppStore extends TypedBaseStore<IAppState> {
       return
     }
 
-    const account = getAccountForCopilotConflictResolution(
-      this.accounts,
-      repository
-    )
+    const account = getAccountForCopilot(this.accounts, repository)
 
     if (!account) {
       return
@@ -8202,10 +8436,7 @@ export class AppStore extends TypedBaseStore<IAppState> {
     }
 
     const { conflictState } = step
-    const account = getAccountForCopilotConflictResolution(
-      this.accounts,
-      repository
-    )
+    const account = getAccountForCopilot(this.accounts, repository)
     if (!account) {
       return
     }
@@ -8981,9 +9212,9 @@ export class AppStore extends TypedBaseStore<IAppState> {
     }
   }
 
-  /** Takes a URL and opens it using the system default application */
+  /** Opens an HTTP(S) URL in the system default browser. */
   public _openInBrowser(url: string): Promise<boolean> {
-    return shell.openExternal(url)
+    return shell.openInBrowser(url)
   }
 
   public async _editGlobalGitConfig() {
@@ -9021,11 +9252,6 @@ export class AppStore extends TypedBaseStore<IAppState> {
 
   /** This shouldn't be called directly. See `Dispatcher`. */
   public async _openInCopilotApp(repositoryPath: string): Promise<void> {
-    if (!enableCopilotAppHandoff()) {
-      log.debug('Ignoring unavailable Copilot app handoff')
-      return
-    }
-
     try {
       const appPath =
         this.copilotAppPath !== null
@@ -9526,9 +9752,12 @@ export class AppStore extends TypedBaseStore<IAppState> {
         }
       )
       if (clearAssignments === undefined) {
+        this.statsStore.increment('accountSignOutCancelledCount')
         return
       }
+      this.statsStore.increment('accountSignOutWithAssignmentsCount')
       if (clearAssignments) {
+        this.statsStore.increment('accountSignOutClearedAssignmentsCount')
         await this.repositoriesStore.clearAccountAssignments(account)
         for (const repository of await this.repositoriesStore.getAll()) {
           this.adoptRepository(repository)
@@ -9547,10 +9776,19 @@ export class AppStore extends TypedBaseStore<IAppState> {
     this.signInStore.beginSignInForAccount(endpoint, login, resultCallback)
   }
 
-  /** This shouldn't be called directly. See 'Dispatcher'. */
+  /**
+   * Assign an account to a repository, or clear its assignment.
+   *
+   * @param endpoint The endpoint of the account to assign. Required when
+   *                 assigning an account to a repository without a GitHub
+   *                 repository, and ignored otherwise.
+   *
+   * This shouldn't be called directly. See 'Dispatcher'.
+   */
   public async _updateRepositoryAccount(
     repository: Repository,
-    login: string | null
+    login: string | null,
+    endpoint?: string
   ): Promise<Repository> {
     const current = (await this.repositoriesStore.getAll()).find(
       r => r.id === repository.id
@@ -9564,29 +9802,112 @@ export class AppStore extends TypedBaseStore<IAppState> {
         'The repository changed while choosing its account. Please try again.'
       )
     }
-    const { gitHubRepository } = current
+    const accountEndpoint = current.gitHubRepository?.endpoint ?? endpoint
     if (
       login !== null &&
-      !this.accounts.some(
-        a =>
-          gitHubRepository !== null &&
-          isSameAccount(a, { endpoint: gitHubRepository.endpoint, login })
-      )
+      (accountEndpoint === undefined ||
+        !this.accounts.some(a =>
+          isSameAccount(a, { endpoint: accountEndpoint, login })
+        ))
     ) {
       throw new Error('The selected repository account is not signed in.')
     }
     const updated = await this.repositoriesStore.updateRepositoryAccount(
       current,
-      login
+      login,
+      accountEndpoint
     )
     this.adoptRepository(updated)
     this.setRepositories(await this.repositoriesStore.getAll())
+    const synchronization = this.synchronizeExternalAuthorship()
     this.updateRepositorySelectionAfterRepositoriesChanged()
+    await synchronization
+    if (this.isSelectedRepository(updated)) {
+      await this._refreshAuthor(updated)
+    }
     this.emitUpdate()
     return updated
   }
 
-  /** Show account choices in order, since only one account dialog can be open. */
+  /** This shouldn't be called directly. See 'Dispatcher'. */
+  public async _showManageAccountRepositories(account: Account) {
+    await this._showPopup({
+      type: PopupType.ManageAccountRepositories,
+      account,
+    })
+  }
+
+  /**
+   * Begin a sign-in started from Account settings.
+   *
+   * When it adds a previously unknown account whose host has tracked
+   * repositories, offer to assign repositories to it. Signing in again to an
+   * existing account only refreshes its credentials and offers nothing.
+   *
+   * This shouldn't be called directly. See 'Dispatcher'.
+   */
+  public async _showAccountSettingsSignIn(
+    kind: 'dotcom' | 'enterprise'
+  ): Promise<void> {
+    const previous = await this.accountsStore.getAll()
+    const onResult = (result: SignInResult) => {
+      if (
+        result.kind !== 'success' ||
+        !isPreviouslyUnknownAccount(previous, result.account)
+      ) {
+        return
+      }
+      this.offerToManageNewAccountRepositories(result.account).catch(e =>
+        log.error('Unable to offer repositories for a new account', e)
+      )
+    }
+    if (kind === 'dotcom') {
+      this._beginDotComSignIn(onResult)
+    } else {
+      this._beginEnterpriseSignIn(onResult)
+    }
+    await this._showPopup({ type: PopupType.SignIn })
+  }
+
+  private async offerToManageNewAccountRepositories(account: Account) {
+    const repositories = await this.repositoriesStore.getAll()
+    if (getRepositoriesForAccountHost(repositories, account).length > 0) {
+      this._closePopup(PopupType.SignIn)
+      await this._showManageAccountRepositories(account)
+    }
+  }
+
+  /**
+   * Assign the selected repositories to the account and clear the
+   * assignment of shown repositories that were assigned to it but are no
+   * longer selected. Other repositories keep their assignment.
+   *
+   * This shouldn't be called directly. See 'Dispatcher'.
+   */
+  public async _updateAccountRepositories(
+    account: Account,
+    shown: ReadonlySet<number>,
+    selected: ReadonlySet<number>
+  ): Promise<void> {
+    const accounts = await this.accountsStore.getAll()
+    if (!accounts.some(a => isSameAccount(a, account))) {
+      throw new Error(
+        `@${account.login} is no longer signed in. Sign in again to assign repositories to it.`
+      )
+    }
+    const current = (await this.repositoriesStore.getAll()).filter(r =>
+      shown.has(r.id)
+    )
+    const changes = getAccountRepositoryChanges(current, account, selected)
+    if (changes.length === 0) {
+      return
+    }
+    await this.repositoriesStore.updateRepositoryAccounts(changes)
+    this.setRepositories(await this.repositoriesStore.getAll())
+    this.updateRepositorySelectionAfterRepositoriesChanged()
+    this.emitUpdate()
+  }
+
   public async _chooseRepositoryAccount(
     repository: RepositoryWithGitHubRepository,
     accounts?: ReadonlyArray<Account>
@@ -9863,6 +10184,7 @@ export class AppStore extends TypedBaseStore<IAppState> {
 
         const remote = gitStore.defaultRemote
         const accounts = await this.accountsStore.getAll()
+        let chose = false
         const assignment =
           clonedAssignment !== undefined
             ? clonedAssignment
@@ -9872,14 +10194,27 @@ export class AppStore extends TypedBaseStore<IAppState> {
                 accounts,
                 remote.url,
                 validatedPath,
-                (repository, candidates) =>
-                  this._chooseRepositoryAccount(repository, candidates)
+                (repository, candidates) => {
+                  chose = true
+                  return this._chooseRepositoryAccount(repository, candidates)
+                }
               ).catch(e => {
                 // Add the repository unassigned rather than leaving it
                 // half-added.
                 this.emitError(e)
                 return null
               })
+        if (clonedAssignment === undefined && remote !== null) {
+          // Cancelling the picker still adds the repository, unassigned.
+          this.recordAddRepositoryAssignment(
+            getAssignmentOutcome(
+              assignment ?? null,
+              chose,
+              accounts,
+              remote.url
+            )
+          )
+        }
         let refreshedRepo = addedRepo
         if (assignment != null) {
           const gitHubRepository = isAccessibleRepository(assignment)
@@ -10177,13 +10512,36 @@ export class AppStore extends TypedBaseStore<IAppState> {
   ): Promise<T> {
     this.assistedCommits.state.assertAvailable(repository)
     return withRepositoryGitOperation(repository.path, 'mutation', async () => {
-      const resources = await getAssistedCommitProtectedPaths(repository.path)
-      const paths = [
-        ...new Set(
-          await Promise.all(resources.map(path => canonicalMutationPath(path)))
-        ),
-      ]
-      return withRepositoryGitResourceMutation(paths, operation)
+      if (hasActiveAssistedCommitProtection()) {
+        const resources = await getAssistedCommitProtectedPaths(repository.path)
+        const paths = [
+          ...new Set(
+            await Promise.all(
+              resources.map(path => canonicalMutationPath(path))
+            )
+          ),
+        ]
+        return withRepositoryGitResourceMutation(paths, operation)
+      }
+      const canonical = await canonicalMutationPath(repository.path)
+      if (hasActiveAssistedCommitProtection()) {
+        const resources = await getAssistedCommitProtectedPaths(repository.path)
+        const paths = [
+          ...new Set(
+            await Promise.all(
+              resources.map(path => canonicalMutationPath(path))
+            )
+          ),
+        ]
+        return withRepositoryGitResourceMutation(paths, operation)
+      }
+      const paths =
+        repository.path === canonical
+          ? [canonical]
+          : [repository.path, canonical]
+      return withRepositoryGitResourceMutation(paths, operation, {
+        unresolvedRepositoryPath: repository.path,
+      })
     })
   }
 
@@ -10296,8 +10654,9 @@ export class AppStore extends TypedBaseStore<IAppState> {
     // If we don't have a user association, it might be because we haven't yet
     // tried to associate the repository with a GitHub repository, or that
     // association is out of date. So try again before we bail on providing an
-    // authenticating user.
-    if (!account) {
+    // authenticating user. A repository without a GitHub repository may still
+    // have an assigned account, and may have gained a remote since.
+    if (!account || updatedRepository.gitHubRepository === null) {
       updatedRepository = await this.repositoryWithRefreshedGitHubRepository(
         repository
       )
@@ -10881,13 +11240,12 @@ export class AppStore extends TypedBaseStore<IAppState> {
    * Set whether the user has chosen to hide or show the
    * co-authors field in the commit message component
    */
-  public _setShowCoAuthoredBy(
+  public async _setShowCoAuthoredBy(
     repository: Repository,
     showCoAuthoredBy: boolean
-  ) {
+  ): Promise<void> {
     this.assistedCommits.state.assertAvailable(repository)
     this.gitStoreCache.get(repository).setShowCoAuthoredBy(showCoAuthoredBy)
-    return Promise.resolve()
   }
 
   /**
@@ -10896,13 +11254,12 @@ export class AppStore extends TypedBaseStore<IAppState> {
    * @param repository Co-author settings are per-repository
    * @param coAuthors  Zero or more authors
    */
-  public _setCoAuthors(
+  public async _setCoAuthors(
     repository: Repository,
     coAuthors: ReadonlyArray<Author>
-  ) {
+  ): Promise<void> {
     this.assistedCommits.state.assertAvailable(repository)
     this.gitStoreCache.get(repository).setCoAuthors(coAuthors)
-    return Promise.resolve()
   }
 
   /**
@@ -12194,18 +12551,23 @@ export class AppStore extends TypedBaseStore<IAppState> {
   }
 
   public async _startPullRequest(repository: Repository) {
-    const { tip, defaultBranch } =
-      this.repositoryStateCache.get(repository).branchesState
+    const { branchesState } = this.repositoryStateCache.get(repository)
+    const { tip } = branchesState
 
     if (tip.kind !== TipState.Valid) {
       // Shouldn't even be able to get here if so - just a type check
       return
     }
 
+    const baseBranch = findContributionTargetDefaultBranch(
+      repository,
+      branchesState
+    )
+
     const currentBranch = tip.branch
     return this._initializePullRequestPreview(
       repository,
-      defaultBranch,
+      baseBranch,
       currentBranch
     )
   }
@@ -12336,8 +12698,11 @@ export class AppStore extends TypedBaseStore<IAppState> {
 
     const { branchesState, localCommitSHAs } =
       this.repositoryStateCache.get(repository)
-    const { allBranches, recentBranches, defaultBranch, currentPullRequest } =
+    const { allBranches, recentBranches, currentPullRequest } = branchesState
+    const defaultBranch = findContributionTargetDefaultBranch(
+      repository,
       branchesState
+    )
     const gitStore = this.gitStoreCache.get(repository)
     /*  We only want branches that are also on dotcom such that, when we ask a
      *  user to create a pull request, the base branch also exists on dotcom.

@@ -160,10 +160,7 @@ export class About extends React.Component<IAboutProps> {
       return <UpdateInfo message={message} />
     }
 
-    const absoluteDate = formatDate(lastCheckedAt, {
-      dateStyle: 'full',
-      timeStyle: 'short',
-    })
+    const absoluteDate = formatDate(lastCheckedAt)
     return (
       <UpdateInfo
         message={`You have the latest version (last checked ${absoluteDate})`}

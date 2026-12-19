@@ -105,7 +105,7 @@ describe('IPC channel contract', () => {
     'remote-access-revoke-device',
     'remote-access-allow-address',
     'remote-access-confirm',
-    'open-external',
+    'open-in-browser',
     'is-in-application-folder',
     'move-to-applications-folder',
     'check-for-updates',
@@ -122,6 +122,7 @@ describe('IPC channel contract', () => {
     'show-notification',
     'get-notifications-permission',
     'request-notifications-permission',
+    'open-notification-settings',
   ] as const
 
   describe('RequestChannels', () => {
@@ -170,7 +171,7 @@ describe('IPC channel contract', () => {
     it('includes critical request-response channels', () => {
       const critical: ReadonlyArray<keyof RequestResponseChannels> = [
         'get-path',
-        'open-external',
+        'open-in-browser',
         'show-save-dialog',
         'show-open-dialog',
         'should-use-dark-colors',
